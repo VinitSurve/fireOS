@@ -1,0 +1,98 @@
+package com.fireos.ble
+
+import android.Manifest
+import android.content.pm.PackageManager
+import android.os.Build
+import android.os.Bundle
+import android.widget.Button
+import android.widget.LinearLayout
+import android.widget.TextView
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.content.ContextCompat
+import androidx.lifecycle.lifecycleScope
+import kotlinx.coroutines.launch
+
+/**
+ * Minimal read-only host Activity for the Phase 1 FireOS BLE prototype.
+ * Connects only on explicit user action and never writes to the watch.
+ */
+class MainActivity : AppCompatActivity() {
+    private lateinit var repository: BondedWatchRepository
+    private lateinit var client: ReadOnlyGattClient
+    private lateinit var statusView: TextView
+
+    private val requestConnectPermission =
+        registerForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+            if (granted) {
+                connectBondedWatch()
+            } else {
+                statusView.text = "BLUETOOTH_CONNECT permission is required."
+            }
+        }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        repository = BondedWatchRepository(this)
+        client = ReadOnlyGattClient(this)
+
+        statusView = TextView(this).apply { text = "Status: DISCONNECTED" }
+        val connectButton = Button(this).apply {
+            text = "Connect (Read-Only)"
+            setOnClickListener { ensurePermissionAndConnect() }
+        }
+        val disconnectButton = Button(this).apply {
+            text = "Disconnect"
+            setOnClickListener { client.disconnect() }
+        }
+
+        val layout = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(48, 64, 48, 48)
+            addView(statusView)
+            addView(connectButton)
+            addView(disconnectButton)
+        }
+        setContentView(layout)
+
+        lifecycleScope.launch {
+            client.snapshot.collect { snap ->
+                statusView.text = buildString {
+                    appendLine("State: ${snap.connectionState}")
+                    appendLine("Battery: ${snap.batteryPercent?.let { "$it%" } ?: "--"}")
+                    appendLine("Manufacturer: ${snap.manufacturerName ?: "--"}")
+                    appendLine("Model: ${snap.modelNumber ?: "--"}")
+                    appendLine("Hardware: ${snap.hardwareRevision ?: "--"}")
+                    appendLine("Firmware: ${snap.firmwareRevision ?: "--"}")
+                    appendLine("Software: ${snap.softwareRevision ?: "--"}")
+                    appendLine("Sensor Location: ${snap.bodySensorLocation ?: "--"}")
+                }
+            }
+        }
+    }
+
+    private fun ensurePermissionAndConnect() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.BLUETOOTH_CONNECT) !=
+            PackageManager.PERMISSION_GRANTED
+        ) {
+            requestConnectPermission.launch(Manifest.permission.BLUETOOTH_CONNECT)
+            return
+        }
+        connectBondedWatch()
+    }
+
+    private fun connectBondedWatch() {
+        val watch = repository.findBondedWatch()
+        if (watch == null) {
+            statusView.text = "Bonded FireBoltt 162 not found."
+            return
+        }
+        client.connect(watch)
+    }
+
+    override fun onDestroy() {
+        client.disconnect()
+        super.onDestroy()
+    }
+}
