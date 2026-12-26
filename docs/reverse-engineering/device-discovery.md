@@ -69,7 +69,7 @@ Relevant Bluetooth, notification, and background permissions (runtime + install)
 | Device Name | Address | Transport Type | Notes |
 | --- | --- | --- | --- |
 | `FireBoltt 162` | `E5:4B:CC:30:84:85` | `[ DUAL ]` | **Active target** — bonded (`BR: UNAUTH_COMB`, `LE: LID`) |
-| `FB BGS002` | `B7:EC:96:23:78:26` | `[ DUAL ]` | Secondary bonded Fire-Boltt device (`BR: UNAUTH_COMB`, `LE: LID`), currently not active in `GattService` |
+| `FB BGS002` | `[REDACTED — untouched watch]` | `[ DUAL ]` | Secondary bonded Fire-Boltt device (`BR: UNAUTH_COMB`, `LE: LID`), untouched and not active in `GattService` |
 
 *(Unrelated audio/automotive Bluetooth devices present in the phone's bond table are intentionally omitted for privacy.)*
 
