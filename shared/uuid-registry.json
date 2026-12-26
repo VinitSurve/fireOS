@@ -5,7 +5,8 @@
     "transport": "BLE + BR/EDR (Dual Mode)",
     "research_unit_role": "faulty_battery_drain",
     "negotiated_mtu": 247,
-    "discovered_service_count": 10
+    "discovered_service_count": 10,
+    "discovered_characteristic_count": 42
   },
   "services": [
     {
@@ -13,17 +14,28 @@
       "short_uuid": "0x1801",
       "name": "Generic Attribute",
       "category": "bluetooth_sig",
-      "verification_status": "confirmed_live_ui",
-      "expansion_status": "pending_expansion",
+      "verification_status": "confirmed_live_inventory",
+      "expansion_status": "expanded_confirmed",
       "characteristics": [
         {
           "uuid": "00002a05-0000-1000-8000-00805f9b34fb",
           "short_uuid": "0x2A05",
           "name": "Service Changed",
-          "properties": [],
-          "verification_status": "logcat_notify_registration_only",
+          "properties": ["INDICATE"],
+          "descriptors": ["0x2902"],
+          "verification_status": "confirmed_live_inventory",
           "value_read": false,
           "safety_policy": "do_not_modify"
+        },
+        {
+          "uuid": "00002b3a-0000-1000-8000-00805f9b34fb",
+          "short_uuid": "0x2B3A",
+          "name": "Server Supported Features",
+          "properties": ["READ"],
+          "descriptors": [],
+          "verification_status": "confirmed_live_inventory",
+          "value_read": false,
+          "safety_policy": "read_only_safe"
         }
       ]
     },
@@ -32,26 +44,98 @@
       "short_uuid": "0x1800",
       "name": "Generic Access",
       "category": "bluetooth_sig",
-      "verification_status": "confirmed_live_ui",
-      "expansion_status": "pending_expansion",
-      "characteristics": []
+      "verification_status": "confirmed_live_inventory",
+      "expansion_status": "expanded_confirmed",
+      "characteristics": [
+        {
+          "uuid": "00002a00-0000-1000-8000-00805f9b34fb",
+          "short_uuid": "0x2A00",
+          "name": "Device Name",
+          "properties": ["READ"],
+          "descriptors": [],
+          "verification_status": "confirmed_live_inventory",
+          "value_read": false,
+          "safety_policy": "read_only_safe"
+        },
+        {
+          "uuid": "00002a01-0000-1000-8000-00805f9b34fb",
+          "short_uuid": "0x2A01",
+          "name": "Appearance",
+          "properties": ["READ"],
+          "descriptors": [],
+          "verification_status": "confirmed_live_inventory",
+          "value_read": false,
+          "safety_policy": "read_only_safe"
+        },
+        {
+          "uuid": "00002a04-0000-1000-8000-00805f9b34fb",
+          "short_uuid": "0x2A04",
+          "name": "Peripheral Preferred Connection Parameters",
+          "properties": ["READ"],
+          "descriptors": [],
+          "verification_status": "confirmed_live_inventory",
+          "value_read": false,
+          "safety_policy": "read_only_safe"
+        },
+        {
+          "uuid": "00002aa6-0000-1000-8000-00805f9b34fb",
+          "short_uuid": "0x2AA6",
+          "name": "Central Address Resolution",
+          "properties": ["READ"],
+          "descriptors": [],
+          "verification_status": "confirmed_live_inventory",
+          "value_read": false,
+          "safety_policy": "read_only_safe"
+        }
+      ]
     },
     {
       "uuid": "000001ff-3c17-d293-8e48-14fe2e4da212",
       "short_uuid": "0x01FF (vendor 128-bit)",
       "name": "Realtek Vendor Channel (Hypothesized)",
       "category": "proprietary_vendor",
-      "verification_status": "confirmed_live_ui",
-      "expansion_status": "pending_expansion",
+      "verification_status": "confirmed_live_inventory",
+      "expansion_status": "expanded_confirmed",
       "safety_policy": "inspect_only_do_not_write",
-      "characteristics": []
+      "characteristics": [
+        {
+          "uuid": "0000ff02-0000-1000-8000-00805f9b34fb",
+          "short_uuid": "0xFF02",
+          "name": "Vendor Write Channel 0xFF02",
+          "properties": ["WRITE"],
+          "descriptors": [],
+          "verification_status": "confirmed_live_inventory",
+          "value_read": false,
+          "safety_policy": "do_not_write"
+        },
+        {
+          "uuid": "0000ff03-0000-1000-8000-00805f9b34fb",
+          "short_uuid": "0xFF03",
+          "name": "Vendor Notify Channel 0xFF03",
+          "properties": ["NOTIFY"],
+          "descriptors": ["0x2902"],
+          "verification_status": "confirmed_live_inventory",
+          "value_read": false,
+          "safety_policy": "do_not_subscribe_until_mapped"
+        },
+        {
+          "uuid": "0000ff04-0000-1000-8000-00805f9b34fb",
+          "short_uuid": "0xFF04",
+          "name": "Vendor Read/Write Channel 0xFF04",
+          "properties": ["READ", "WRITE"],
+          "descriptors": [],
+          "verification_status": "confirmed_live_inventory",
+          "value_read": false,
+          "safety_policy": "read_candidate_do_not_write"
+        }
+      ]
     },
     {
       "uuid": "0000180f-0000-1000-8000-00805f9b34fb",
       "short_uuid": "0x180F",
       "name": "Battery Service",
       "category": "bluetooth_sig",
-      "verification_status": "confirmed_visual",
+      "verification_status": "confirmed_live_inventory",
       "expansion_status": "expanded_confirmed",
       "characteristics": [
         {
@@ -62,7 +146,7 @@
           "descriptors": ["0x2902"],
           "verification_status": "confirmed_live_read",
           "value_read": true,
-          "observed_value": "71% (Run 2; 72% Run 1)",
+          "observed_value": "71% (Runs 2-3; 72% Run 1)",
           "observed_bytes": 1,
           "safety_policy": "read_only_safe"
         }
@@ -73,7 +157,7 @@
       "short_uuid": "0x180A",
       "name": "Device Information",
       "category": "bluetooth_sig",
-      "verification_status": "confirmed_visual_and_uiautomator",
+      "verification_status": "confirmed_live_inventory",
       "expansion_status": "expanded_confirmed",
       "characteristics": [
         {
@@ -81,9 +165,11 @@
           "short_uuid": "0x2A29",
           "name": "Manufacturer Name String",
           "properties": ["READ"],
+          "descriptors": [],
           "verification_status": "confirmed_live_read",
           "value_read": true,
           "observed_value": "MOYOUNG-V2",
+          "observed_bytes": 10,
           "safety_policy": "read_only_safe"
         },
         {
@@ -91,17 +177,20 @@
           "short_uuid": "0x2A24",
           "name": "Model Number String",
           "properties": ["READ"],
+          "descriptors": [],
           "verification_status": "confirmed_live_read",
           "value_read": true,
           "observed_value": "",
-          "safety_policy": "read_only_safe"
+          "observed_bytes": 0,
+          "safety_policy": "read_only_known_empty_skip_retry"
         },
         {
           "uuid": "00002a25-0000-1000-8000-00805f9b34fb",
           "short_uuid": "0x2A25",
           "name": "Serial Number String",
           "properties": ["READ"],
-          "verification_status": "confirmed_visual_and_uiautomator",
+          "descriptors": [],
+          "verification_status": "confirmed_live_inventory",
           "value_read": false,
           "safety_policy": "pii_excluded_do_not_read_or_publish"
         },
@@ -110,29 +199,35 @@
           "short_uuid": "0x2A27",
           "name": "Hardware Revision String",
           "properties": ["READ"],
+          "descriptors": [],
           "verification_status": "confirmed_live_read",
           "value_read": true,
           "observed_value": "",
-          "safety_policy": "read_only_safe"
+          "observed_bytes": 0,
+          "safety_policy": "read_only_known_empty_skip_retry"
         },
         {
           "uuid": "00002a26-0000-1000-8000-00805f9b34fb",
           "short_uuid": "0x2A26",
           "name": "Firmware Revision String",
           "properties": ["READ"],
+          "descriptors": [],
           "verification_status": "confirmed_live_read",
           "value_read": true,
           "observed_value": "",
-          "safety_policy": "read_only_safe"
+          "observed_bytes": 0,
+          "safety_policy": "read_only_known_empty_skip_retry"
         },
         {
           "uuid": "00002a28-0000-1000-8000-00805f9b34fb",
           "short_uuid": "0x2A28",
           "name": "Software Revision String",
           "properties": ["READ"],
+          "descriptors": [],
           "verification_status": "confirmed_live_read",
           "value_read": true,
           "observed_value": "MOY-DXC3-2.0.4",
+          "observed_bytes": 14,
           "safety_policy": "read_only_safe"
         },
         {
@@ -140,7 +235,8 @@
           "short_uuid": "0x2A23",
           "name": "System ID",
           "properties": ["READ"],
-          "verification_status": "confirmed_visual_and_uiautomator",
+          "descriptors": [],
+          "verification_status": "confirmed_live_inventory",
           "value_read": false,
           "safety_policy": "pii_excluded_do_not_read_or_publish"
         },
@@ -149,57 +245,242 @@
           "short_uuid": "0x2A2A",
           "name": "IEEE 11073-20601 Regulatory Certification Data List",
           "properties": ["READ"],
-          "verification_status": "confirmed_visual_and_uiautomator",
+          "descriptors": [],
+          "verification_status": "confirmed_live_inventory",
           "value_read": false,
-          "safety_policy": "read_only_optional"
+          "safety_policy": "read_only_safe"
         },
         {
           "uuid": "00002a50-0000-1000-8000-00805f9b34fb",
           "short_uuid": "0x2A50",
           "name": "PnP ID",
           "properties": ["READ"],
-          "verification_status": "confirmed_visual_and_uiautomator",
+          "descriptors": [],
+          "verification_status": "confirmed_live_inventory",
           "value_read": false,
-          "safety_policy": "read_only_optional"
+          "safety_policy": "read_only_safe"
         }
       ]
     },
     {
       "uuid": "0000d0ff-3c17-d293-8e48-14fe2e4da212",
       "short_uuid": "0xD0FF (vendor 128-bit)",
-      "name": "Realtek OTA / DFU Service (Hypothesized)",
+      "name": "Realtek OTA / DFU & Info Service (Hypothesized)",
       "category": "proprietary_vendor",
-      "verification_status": "confirmed_uiautomator_and_dex",
-      "expansion_status": "pending_expansion",
+      "verification_status": "confirmed_live_inventory",
+      "expansion_status": "expanded_confirmed",
       "safety_policy": "do_not_write_ota_risk",
-      "characteristics": []
+      "characteristics": [
+        {
+          "uuid": "0000ffd1-0000-1000-8000-00805f9b34fb",
+          "short_uuid": "0xFFD1",
+          "name": "Realtek OTA Control (Hypothesized)",
+          "properties": ["WRITE_NO_RESPONSE"],
+          "descriptors": [],
+          "verification_status": "confirmed_live_inventory",
+          "value_read": false,
+          "safety_policy": "do_not_write_ota_risk"
+        },
+        {
+          "uuid": "0000ffd2-0000-1000-8000-00805f9b34fb",
+          "short_uuid": "0xFFD2",
+          "name": "Realtek OTA Device MAC (Hypothesized)",
+          "properties": ["READ"],
+          "descriptors": [],
+          "verification_status": "confirmed_live_inventory",
+          "value_read": false,
+          "safety_policy": "pii_excluded_do_not_read_or_publish"
+        },
+        {
+          "uuid": "0000ffd3-0000-1000-8000-00805f9b34fb",
+          "short_uuid": "0xFFD3",
+          "name": "Realtek OTA Patch Version (Hypothesized)",
+          "properties": ["READ"],
+          "descriptors": [],
+          "verification_status": "confirmed_live_inventory",
+          "value_read": false,
+          "safety_policy": "read_candidate_vetted"
+        },
+        {
+          "uuid": "0000ffd4-0000-1000-8000-00805f9b34fb",
+          "short_uuid": "0xFFD4",
+          "name": "Realtek OTA App Version (Hypothesized)",
+          "properties": ["READ"],
+          "descriptors": [],
+          "verification_status": "confirmed_live_inventory",
+          "value_read": false,
+          "safety_policy": "read_candidate_vetted"
+        },
+        {
+          "uuid": "0000fff1-0000-1000-8000-00805f9b34fb",
+          "short_uuid": "0xFFF1",
+          "name": "Realtek OTA Device Info (Hypothesized)",
+          "properties": ["READ"],
+          "descriptors": [],
+          "verification_status": "confirmed_live_inventory",
+          "value_read": false,
+          "safety_policy": "read_candidate_vetted"
+        },
+        {
+          "uuid": "0000ffe0-0000-1000-8000-00805f9b34fb",
+          "short_uuid": "0xFFE0",
+          "name": "Realtek DFU Info 0xFFE0",
+          "properties": ["READ"],
+          "descriptors": [],
+          "verification_status": "confirmed_live_inventory",
+          "value_read": false,
+          "safety_policy": "read_candidate_vetted"
+        },
+        {
+          "uuid": "0000ffe1-0000-1000-8000-00805f9b34fb",
+          "short_uuid": "0xFFE1",
+          "name": "Realtek DFU Info 0xFFE1",
+          "properties": ["READ"],
+          "descriptors": [],
+          "verification_status": "confirmed_live_inventory",
+          "value_read": false,
+          "safety_policy": "read_candidate_vetted"
+        },
+        {
+          "uuid": "0000fff3-0000-1000-8000-00805f9b34fb",
+          "short_uuid": "0xFFF3",
+          "name": "Realtek DFU Info 0xFFF3",
+          "properties": ["READ"],
+          "descriptors": [],
+          "verification_status": "confirmed_live_inventory",
+          "value_read": false,
+          "safety_policy": "read_candidate_vetted"
+        },
+        {
+          "uuid": "0000fff4-0000-1000-8000-00805f9b34fb",
+          "short_uuid": "0xFFF4",
+          "name": "Realtek DFU Info 0xFFF4",
+          "properties": ["READ"],
+          "descriptors": [],
+          "verification_status": "confirmed_live_inventory",
+          "value_read": false,
+          "safety_policy": "read_candidate_vetted"
+        },
+        {
+          "uuid": "0000fff5-0000-1000-8000-00805f9b34fb",
+          "short_uuid": "0xFFF5",
+          "name": "Realtek DFU Info 0xFFF5",
+          "properties": ["READ"],
+          "descriptors": [],
+          "verification_status": "confirmed_live_inventory",
+          "value_read": false,
+          "safety_policy": "read_candidate_vetted"
+        }
+      ]
     },
     {
       "uuid": "0000fee7-0000-1000-8000-00805f9b34fb",
       "short_uuid": "0xFEE7",
       "name": "Vendor Service 0xFEE7 (Hypothesized Tencent/WeChat Sports)",
       "category": "vendor_16bit",
-      "verification_status": "confirmed_live_ui",
-      "expansion_status": "pending_expansion",
+      "verification_status": "confirmed_live_inventory",
+      "expansion_status": "expanded_confirmed",
       "safety_policy": "inspect_only_do_not_write",
-      "characteristics": []
+      "characteristics": [
+        {
+          "uuid": "0000fea1-0000-1000-8000-00805f9b34fb",
+          "short_uuid": "0xFEA1",
+          "name": "Vendor 0xFEA1 (Hypothesized Step Data)",
+          "properties": ["READ", "NOTIFY"],
+          "descriptors": ["0x2902"],
+          "verification_status": "confirmed_live_inventory",
+          "value_read": false,
+          "safety_policy": "read_candidate_do_not_subscribe"
+        },
+        {
+          "uuid": "0000fec9-0000-1000-8000-00805f9b34fb",
+          "short_uuid": "0xFEC9",
+          "name": "Vendor 0xFEC9 (Hypothesized AirSync MAC)",
+          "properties": ["READ"],
+          "descriptors": [],
+          "verification_status": "confirmed_live_inventory",
+          "value_read": false,
+          "safety_policy": "pii_excluded_do_not_read_or_publish"
+        }
+      ]
     },
     {
       "uuid": "0000feea-0000-1000-8000-00805f9b34fb",
       "short_uuid": "0xFEEA",
       "name": "Vendor Service 0xFEEA (Hypothesized MoYoung/Da Fit Control)",
       "category": "vendor_16bit",
-      "verification_status": "confirmed_live_ui",
-      "expansion_status": "pending_expansion",
+      "verification_status": "confirmed_live_inventory",
+      "expansion_status": "expanded_confirmed",
       "safety_policy": "inspect_only_do_not_write",
-      "characteristics": []
+      "characteristics": [
+        {
+          "uuid": "0000fee1-0000-1000-8000-00805f9b34fb",
+          "short_uuid": "0xFEE1",
+          "name": "MoYoung Command/Data RX 0xFEE1",
+          "properties": ["READ", "NOTIFY"],
+          "descriptors": ["0x2902"],
+          "verification_status": "confirmed_live_inventory",
+          "value_read": false,
+          "safety_policy": "read_candidate_do_not_subscribe"
+        },
+        {
+          "uuid": "0000fee2-0000-1000-8000-00805f9b34fb",
+          "short_uuid": "0xFEE2",
+          "name": "MoYoung Command TX 0xFEE2",
+          "properties": ["WRITE_NO_RESPONSE"],
+          "descriptors": [],
+          "verification_status": "confirmed_live_inventory",
+          "value_read": false,
+          "safety_policy": "do_not_write"
+        },
+        {
+          "uuid": "0000fee3-0000-1000-8000-00805f9b34fb",
+          "short_uuid": "0xFEE3",
+          "name": "MoYoung Secondary Notify 0xFEE3",
+          "properties": ["NOTIFY"],
+          "descriptors": ["0x2902"],
+          "verification_status": "confirmed_live_inventory",
+          "value_read": false,
+          "safety_policy": "do_not_subscribe_until_mapped"
+        },
+        {
+          "uuid": "0000fee5-0000-1000-8000-00805f9b34fb",
+          "short_uuid": "0xFEE5",
+          "name": "MoYoung Bulk TX 0xFEE5",
+          "properties": ["WRITE_NO_RESPONSE"],
+          "descriptors": [],
+          "verification_status": "confirmed_live_inventory",
+          "value_read": false,
+          "safety_policy": "do_not_write"
+        },
+        {
+          "uuid": "0000fee6-0000-1000-8000-00805f9b34fb",
+          "short_uuid": "0xFEE6",
+          "name": "MoYoung Auxiliary TX 0xFEE6",
+          "properties": ["WRITE_NO_RESPONSE"],
+          "descriptors": [],
+          "verification_status": "confirmed_live_inventory",
+          "value_read": false,
+          "safety_policy": "do_not_write"
+        },
+        {
+          "uuid": "0000fee4-0000-1000-8000-00805f9b34fb",
+          "short_uuid": "0xFEE4",
+          "name": "Vendor Read 0xFEE4 (No Da Fit DEX Match)",
+          "properties": ["READ"],
+          "descriptors": [],
+          "verification_status": "confirmed_live_inventory",
+          "value_read": false,
+          "safety_policy": "read_candidate_vetted"
+        }
+      ]
     },
     {
       "uuid": "0000180d-0000-1000-8000-00805f9b34fb",
       "short_uuid": "0x180D",
       "name": "Heart Rate",
       "category": "bluetooth_sig",
-      "verification_status": "confirmed_visual",
+      "verification_status": "confirmed_live_inventory",
       "expansion_status": "expanded_confirmed",
       "characteristics": [
         {
@@ -208,7 +489,7 @@
           "name": "Heart Rate Measurement",
           "properties": ["NOTIFY"],
           "descriptors": ["0x2902"],
-          "verification_status": "confirmed_visual",
+          "verification_status": "confirmed_live_inventory",
           "value_read": false,
           "safety_policy": "notify_only_requires_approval"
         },
@@ -217,9 +498,11 @@
           "short_uuid": "0x2A38",
           "name": "Body Sensor Location",
           "properties": ["READ"],
+          "descriptors": [],
           "verification_status": "confirmed_live_read",
           "value_read": true,
           "observed_value": "Other",
+          "observed_bytes": 1,
           "safety_policy": "read_only_safe"
         },
         {
@@ -227,18 +510,43 @@
           "short_uuid": "0x2A39",
           "name": "Heart Rate Control Point",
           "properties": ["WRITE"],
-          "verification_status": "confirmed_visual",
+          "descriptors": [],
+          "verification_status": "confirmed_live_inventory",
           "value_read": false,
           "safety_policy": "do_not_write"
         }
       ]
+    },
+    {
+      "uuid": "000002fd-3c17-d293-8e48-14fe2e4da212",
+      "short_uuid": "0x02FD (vendor 128-bit)",
+      "name": "Realtek Vendor Service 0x02FD",
+      "category": "proprietary_vendor",
+      "verification_status": "confirmed_live_inventory",
+      "expansion_status": "expanded_confirmed",
+      "safety_policy": "inspect_only_do_not_write",
+      "characteristics": [
+        {
+          "uuid": "0000fd03-0000-1000-8000-00805f9b34fb",
+          "short_uuid": "0xFD03",
+          "name": "Vendor Write 0xFD03",
+          "properties": ["WRITE_NO_RESPONSE", "WRITE"],
+          "descriptors": [],
+          "verification_status": "confirmed_live_inventory",
+          "value_read": false,
+          "safety_policy": "do_not_write"
+        },
+        {
+          "uuid": "0000fd04-0000-1000-8000-00805f9b34fb",
+          "short_uuid": "0xFD04",
+          "name": "Vendor Notify 0xFD04",
+          "properties": ["NOTIFY"],
+          "descriptors": ["0x2902"],
+          "verification_status": "confirmed_live_inventory",
+          "value_read": false,
+          "safety_policy": "do_not_subscribe_until_mapped"
+        }
+      ]
     }
-  ],
-  "unmapped_logcat_notify_uuids": [
-    "0000ff03-0000-1000-8000-00805f9b34fb",
-    "0000fea1-0000-1000-8000-00805f9b34fb",
-    "0000fee1-0000-1000-8000-00805f9b34fb",
-    "0000fee3-0000-1000-8000-00805f9b34fb",
-    "0000fd04-0000-1000-8000-00805f9b34fb"
   ]
 }

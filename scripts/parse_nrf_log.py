@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Offline parser for nRF Connect text logs and sanitized GATT summaries."""
+"""Offline parser for nRF Connect text logs and FireOSBle Android logcat traces."""
 
 from __future__ import annotations
 
@@ -12,6 +12,8 @@ from typing import Any
 REDACTED_VALUE_MAP = {
     "00002a25-0000-1000-8000-00805f9b34fb": "[REDACTED_SERIAL_NUMBER]",
     "00002a23-0000-1000-8000-00805f9b34fb": "[REDACTED_SYSTEM_ID]",
+    "0000ffd2-0000-1000-8000-00805f9b34fb": "[REDACTED_OTA_MAC]",
+    "0000fec9-0000-1000-8000-00805f9b34fb": "[REDACTED_AIRSYNC_MAC]",
 }
 
 SERVICE_LINE_RE = re.compile(
@@ -28,6 +30,14 @@ VALUE_LINE_RE = re.compile(
     r"(?:Read Response|Notification|Indication)\s+received\s+from\s+"
     r"(?P<uuid>[0-9a-fA-F-]{4,36}|0x[0-9a-fA-F]{4}),\s*value:\s*(?P<value>.+)$",
     re.IGNORECASE,
+)
+
+FIREOS_SVC_RE = re.compile(r"FireOSBle:\s+SVC\[\d+\]\s+uuid=(?P<uuid>[0-9a-fA-F-]+)")
+FIREOS_CHR_RE = re.compile(
+    r"FireOSBle:\s+CHR\s+uuid=(?P<uuid>[0-9a-fA-F-]+)\s+props=\[(?P<props>[^\]]*)\]\s+descs=\[(?P<descs>[^\]]*)\]"
+)
+FIREOS_READ_RE = re.compile(
+    r"FireOSBle:\s+Read\s+uuid=(?P<uuid>[0-9a-fA-F-]+)\s+status=(?P<status>-?\d+)\s+bytes=(?P<bytes>\d+)"
 )
 
 
@@ -118,15 +128,74 @@ def parse_nrf_log_text(content: str) -> dict[str, Any]:
     }
 
 
+def parse_fireosble_logcat(content: str) -> dict[str, Any]:
+    """Parse FireOSBle logcat inventory and read telemetry lines into structured JSON."""
+    services: list[dict[str, Any]] = []
+    reads: list[dict[str, Any]] = []
+    current_service: dict[str, Any] | None = None
+
+    for line in content.splitlines():
+        svc_match = FIREOS_SVC_RE.search(line)
+        if svc_match:
+            current_service = {
+                "uuid": normalize_uuid(svc_match.group("uuid")),
+                "characteristics": [],
+            }
+            services.append(current_service)
+            continue
+
+        chr_match = FIREOS_CHR_RE.search(line)
+        if chr_match and current_service is not None:
+            descs = [
+                normalize_uuid(d)
+                for d in chr_match.group("descs").split(",")
+                if d.strip()
+            ]
+            current_service["characteristics"].append(
+                {
+                    "uuid": normalize_uuid(chr_match.group("uuid")),
+                    "properties": _parse_properties(chr_match.group("props")),
+                    "descriptors": descs,
+                }
+            )
+            continue
+
+        read_match = FIREOS_READ_RE.search(line)
+        if read_match:
+            uuid = normalize_uuid(read_match.group("uuid"))
+            reads.append(
+                {
+                    "uuid": uuid,
+                    "status": int(read_match.group("status")),
+                    "bytes": int(read_match.group("bytes")),
+                    "sensitive": is_sensitive_uuid(uuid),
+                }
+            )
+
+    return {
+        "service_count": len(services),
+        "characteristic_count": sum(len(s["characteristics"]) for s in services),
+        "services": services,
+        "reads": reads,
+    }
+
+
 def main() -> int:
-    """CLI entrypoint for parsing an exported nRF Connect text log."""
+    """CLI entrypoint for parsing nRF Connect logs or FireOSBle logcat traces."""
     parser = argparse.ArgumentParser(
-        description="Parse an exported nRF Connect text log into sanitized JSON."
+        description="Parse an nRF Connect log or FireOSBle logcat trace into sanitized JSON."
     )
-    parser.add_argument("input_path", type=Path, help="Path to nRF Connect log file")
+    parser.add_argument("input_path", type=Path, help="Path to log file")
+    parser.add_argument(
+        "--format",
+        choices=("nrf", "fireosble"),
+        default="nrf",
+        help="Input log format (default: nrf)",
+    )
     args = parser.parse_args()
 
-    parsed = parse_nrf_log_text(args.input_path.read_text(encoding="utf-8"))
+    text = args.input_path.read_text(encoding="utf-8")
+    parsed = parse_fireosble_logcat(text) if args.format == "fireosble" else parse_nrf_log_text(text)
     print(json.dumps(parsed, indent=2))
     return 0
 
