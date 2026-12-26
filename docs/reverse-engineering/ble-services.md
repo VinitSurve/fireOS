@@ -4,10 +4,11 @@
 - **Connection Status**: `CONNECTED` and `BONDED` (simultaneous GATT client connection via nRF Connect v4.29.1 alongside active Da Fit `com.crrepa.band.dafit` connection; `mtu=247`)
 - **View Scope**: **nRF Connect `CLIENT` tab only** (the `SERVER` tab displays the Android phone's own local GATT server and is excluded).
 - **Evidence Status**:
-  - Primary service list (`9` services) and expanded characteristics for `0x180F`, `0x180D`, and `0x180A` are **visually confirmed** via nRF Connect screenshots and corroborated by live `uiautomator` UI hierarchy dumps (`0x180A`) and `BluetoothGatt` `logcat`.
-  - **7 allowlisted standard characteristic reads** were executed and confirmed on-device via `com.fireos.ble.prototype` (`ATT_READ_RSP`, `status=0` for all 7 reads; see [live-ble-validation-run1.md](./evidence/live-ble-validation-run1.md)).
+  - **10 primary GATT services** confirmed in Android `BluetoothGatt` (`FireOSBle: Services discovered=10`), of which **9** UUIDs are visually identified via nRF Connect screenshots/UI dumps and **1** additional service remains to be scrolled/exported in nRF Connect.
+  - Expanded characteristics for `0x180F`, `0x180D`, and `0x180A` are **visually confirmed** via nRF Connect screenshots and corroborated by live `uiautomator` UI hierarchy dumps (`0x180A`) and `BluetoothGatt` `logcat`.
+  - **7 allowlisted standard characteristic reads** were executed and verified with per-UUID `FireOSBle` telemetry (`status=0` for all 7 reads in Run 1 & Run 2; see [live-ble-validation-run1.md](./evidence/live-ble-validation-run1.md) and [live-ble-validation-run2.md](./evidence/live-ble-validation-run2.md)).
   - **No actual notification payloads have been captured yet.**
-  - Machine-readable nRF Connect log export is still pending for final UUID/property verification across the remaining 6 unexpanded services.
+  - Machine-readable nRF Connect log export is still pending for final UUID/property verification across the remaining unexpanded services (including the 10th service).
 
 ---
 
@@ -43,7 +44,7 @@
 | 8 | `0xFEEA` | Unknown Service | 16-bit Vendor / Assigned | Collapsed in UI; `feea` / `fee1` / `fee2` / `fee3` present in Da Fit DEX |
 | 9 | `0x180D` (`0000180d-0000-1000-8000-00805f9b34fb`) | Heart Rate | Standard Bluetooth SIG | **Expanded & confirmed visually** (screenshot) |
 
-*(Scroll check below `0x180D` and exported nRF Connect log still needed to confirm no additional services follow `0x180D`.)*
+*(Android `BluetoothGatt` reports `Services discovered=10`, so **1 additional service** remains below/outside the initial 9-service viewport; scroll check and exported nRF Connect log are required to identify it.)*
 
 ---
 

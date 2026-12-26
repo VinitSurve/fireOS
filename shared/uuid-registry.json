@@ -4,7 +4,8 @@
     "model_alias": "Fire-Boltt 162",
     "transport": "BLE + BR/EDR (Dual Mode)",
     "research_unit_role": "faulty_battery_drain",
-    "negotiated_mtu": 247
+    "negotiated_mtu": 247,
+    "discovered_service_count": 10
   },
   "services": [
     {
@@ -61,7 +62,8 @@
           "descriptors": ["0x2902"],
           "verification_status": "confirmed_live_read",
           "value_read": true,
-          "observed_value": "72%",
+          "observed_value": "71% (Run 2; 72% Run 1)",
+          "observed_bytes": 1,
           "safety_policy": "read_only_safe"
         }
       ]
