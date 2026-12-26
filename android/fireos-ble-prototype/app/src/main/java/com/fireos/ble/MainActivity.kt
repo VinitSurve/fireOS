@@ -73,6 +73,11 @@ class MainActivity : AppCompatActivity() {
                     appendLine("Firmware: (0-byte empty on device; not retried)")
                     appendLine("Software: ${fmt(snap.softwareRevision)}")
                     appendLine("Sensor Location: ${fmt(snap.bodySensorLocation)}")
+                    if (snap.proprietaryReads.isNotEmpty()) {
+                        appendLine()
+                        appendLine("Vetted Proprietary READs (${snap.proprietaryReads.size}):")
+                        snap.proprietaryReads.forEach { appendLine("  $it") }
+                    }
                     if (snap.discoveredServices.isNotEmpty()) {
                         appendLine()
                         appendLine("GATT Inventory (${snap.discoveredServices.count { it.startsWith("SVC[") }} services):")

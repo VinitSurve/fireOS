@@ -33,6 +33,7 @@ data class WatchTelemetrySnapshot(
     val softwareRevision: String? = null,
     val bodySensorLocation: String? = null,
     val discoveredServices: List<String> = emptyList(),
+    val proprietaryReads: List<String> = emptyList(),
 )
 
 /**
@@ -49,12 +50,16 @@ class ReadOnlyGattClient(private val context: Context) {
     private var gatt: BluetoothGatt? = null
 
     @Volatile
+    private var connectedMac: String? = null
+
+    @Volatile
     private var queue: GattOperationQueue<BluetoothGattCharacteristic>? = null
 
     @SuppressLint("MissingPermission")
     fun connect(device: BluetoothDevice) {
         synchronized(lock) {
             closeGattLocked()
+            connectedMac = device.address
             _snapshot.value = WatchTelemetrySnapshot(connectionState = WatchConnectionState.CONNECTING)
             gatt = device.connectGatt(context, false, gattCallback, BluetoothDevice.TRANSPORT_LE)
         }
@@ -72,6 +77,7 @@ class ReadOnlyGattClient(private val context: Context) {
     private fun closeGattLocked() {
         queue?.clear()
         queue = null
+        connectedMac = null
         val current = gatt
         gatt = null
         current?.disconnect()
@@ -103,6 +109,7 @@ class ReadOnlyGattClient(private val context: Context) {
                         queue?.clear()
                         queue = null
                         gatt = null
+                        connectedMac = null
                     }
                     client.close()
                 }
@@ -162,6 +169,7 @@ class ReadOnlyGattClient(private val context: Context) {
             _snapshot.value = _snapshot.value.copy(
                 connectionState = WatchConnectionState.READY,
                 discoveredServices = summaryLines,
+                proprietaryReads = emptyList(),
             )
             Log.i("FireOSBle", "Services discovered=${client.services.size}, queuedReads=${allowed.size}")
             allowed.forEach { opQueue.enqueueRead(it) }
@@ -191,7 +199,22 @@ class ReadOnlyGattClient(private val context: Context) {
 
         private fun handleRead(uuid: UUID, status: Int, value: ByteArray) {
             Log.i("FireOSBle", "Read uuid=$uuid status=$status bytes=${value.size}")
-            if (status == BluetoothGatt.GATT_SUCCESS) {
+            if (uuid in UuidAllowlist.VETTED_PROPRIETARY_CHARACTERISTICS) {
+                val summary = if (status == BluetoothGatt.GATT_SUCCESS) {
+                    GattParsers.summarizeProprietaryPayload(value, connectedMac)
+                } else {
+                    ProprietaryReadSummary(bytes = 0, hex = "(err=$status)", ascii = null, redacted = false)
+                }
+                val shortId = uuid.toString().substring(4, 8).uppercase()
+                val asciiPart = summary.ascii?.let { " ascii=\"$it\"" } ?: ""
+                Log.i(
+                    "FireOSBle",
+                    "PropRead uuid=$uuid status=$status bytes=${summary.bytes} hex=[${summary.hex}]$asciiPart",
+                )
+                val line = "0x$shortId (status=$status, ${summary.bytes}B): ${summary.hex}$asciiPart"
+                val current = _snapshot.value
+                _snapshot.value = current.copy(proprietaryReads = current.proprietaryReads + line)
+            } else if (status == BluetoothGatt.GATT_SUCCESS) {
                 val current = _snapshot.value
                 _snapshot.value = when (uuid) {
                     UuidAllowlist.BATTERY_LEVEL -> current.copy(batteryPercent = GattParsers.parseBatteryLevel(value))
