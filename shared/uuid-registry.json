@@ -33,8 +33,10 @@
           "name": "Server Supported Features",
           "properties": ["READ"],
           "descriptors": [],
-          "verification_status": "confirmed_live_inventory",
-          "value_read": false,
+          "verification_status": "confirmed_live_read",
+          "value_read": true,
+          "observed_value": "None (0x00)",
+          "observed_bytes": 1,
           "safety_policy": "read_only_safe"
         }
       ]
@@ -53,8 +55,10 @@
           "name": "Device Name",
           "properties": ["READ"],
           "descriptors": [],
-          "verification_status": "confirmed_live_inventory",
-          "value_read": false,
+          "verification_status": "confirmed_live_read",
+          "value_read": true,
+          "observed_value": "FireBoltt 162",
+          "observed_bytes": 14,
           "safety_policy": "read_only_safe"
         },
         {
@@ -63,8 +67,10 @@
           "name": "Appearance",
           "properties": ["READ"],
           "descriptors": [],
-          "verification_status": "confirmed_live_inventory",
-          "value_read": false,
+          "verification_status": "confirmed_live_read",
+          "value_read": true,
+          "observed_value": "Sports Watch (0x00C1)",
+          "observed_bytes": 2,
           "safety_policy": "read_only_safe"
         },
         {
@@ -73,8 +79,10 @@
           "name": "Peripheral Preferred Connection Parameters",
           "properties": ["READ"],
           "descriptors": [],
-          "verification_status": "confirmed_live_inventory",
-          "value_read": false,
+          "verification_status": "confirmed_live_read",
+          "value_read": true,
+          "observed_value": "Unpopulated (00 00 00 00 00 00 00 00)",
+          "observed_bytes": 8,
           "safety_policy": "read_only_safe"
         },
         {
@@ -83,8 +91,10 @@
           "name": "Central Address Resolution",
           "properties": ["READ"],
           "descriptors": [],
-          "verification_status": "confirmed_live_inventory",
-          "value_read": false,
+          "verification_status": "confirmed_live_read",
+          "value_read": true,
+          "observed_value": "Not Supported (0)",
+          "observed_bytes": 1,
           "safety_policy": "read_only_safe"
         }
       ]
@@ -248,8 +258,10 @@
           "name": "IEEE 11073-20601 Regulatory Certification Data List",
           "properties": ["READ"],
           "descriptors": [],
-          "verification_status": "confirmed_live_inventory",
-          "value_read": false,
+          "verification_status": "confirmed_live_read",
+          "value_read": true,
+          "observed_value": "FE 00 \"experimental\"",
+          "observed_bytes": 14,
           "safety_policy": "read_only_safe"
         },
         {
@@ -258,8 +270,10 @@
           "name": "PnP ID",
           "properties": ["READ"],
           "descriptors": [],
-          "verification_status": "confirmed_live_inventory",
-          "value_read": false,
+          "verification_status": "confirmed_live_read",
+          "value_read": true,
+          "observed_value": "BT_SIG VID=0x005D (Realtek) PID=0x0000 ver=0x0100",
+          "observed_bytes": 7,
           "safety_policy": "read_only_safe"
         }
       ]

@@ -5,29 +5,38 @@
 - **Authoritative Sources**:
   - Inventory: `FireOSBle` `BluetoothGatt.services` discovery trace (`PID 19031`, `2026-12-26 20:35:47`, [full-gatt-inventory-run3.md](./evidence/full-gatt-inventory-run3.md))
   - Proprietary READs: `FireOSBle` Phase 0.5 trace (`PID 23102`, `2026-12-26 20:46:17–20:46:22`, [proprietary-read-probe-run4.md](./evidence/proprietary-read-probe-run4.md))
+  - Standard GATT & CCCD Inspection: `FireOSBle` Phase 1 trace (`PID 29359`, `2026-12-26 21:07:09–21:08:59`, [standard-gatt-and-cccd-run5.md](./evidence/standard-gatt-and-cccd-run5.md))
 
 ---
 
 ## 1. Evidence Confidence Tiers
 
-1. **Services, Characteristic UUIDs, Properties & Descriptors Confirmed Live** (`PID 19031` / `PID 23102` `FireOSBle` traces):
+1. **Services, Characteristic UUIDs, Properties & Descriptors Confirmed Live** (`PID 19031` / `PID 23102` / `PID 29359` `FireOSBle` traces):
    - All **10** primary GATT services (`SVC[0]`–`SVC[9]`), all **42** characteristics, their exact property bitmasks, and CCCD (`0x2902`) descriptors.
 2. **Values Actually Read** (`status=0` unless noted):
-   - `0x2A19` Battery Level: **`70%`–`72%`** (`bytes=1`)
-   - `0x2A29` Manufacturer Name String: **`MOYOUNG-V2`** (`bytes=10`)
-   - `0x2A28` Software Revision String: **`MOY-DXC3-2.0.4`** (`bytes=14`)
-   - `0x2A38` Body Sensor Location: **`Other`** (`0`, `bytes=1`)
+   - `0x2A00` Device Name: **`FireBoltt 162`** (`14B`, NUL-terminated)
+   - `0x2A01` Appearance: **`Sports Watch (0x00C1)`** (`2B`)
+   - `0x2A04` PPCP: **`00 00 00 00 00 00 00 00`** (unpopulated, `8B`)
+   - `0x2AA6` Central Address Resolution: **`Not Supported (0)`** (`1B`)
+   - `0x2B3A` Server Supported Features: **`None (00)`** (`1B`)
+   - `0x2A19` Battery Level: **`70%`–`72%`** (`1B`)
+   - `0x2A29` Manufacturer Name String: **`MOYOUNG-V2`** (`10B`)
+   - `0x2A28` Software Revision String: **`MOY-DXC3-2.0.4`** (`14B`)
+   - `0x2A2A` IEEE 11073 Regulatory Cert.: **`FE 00` + `"experimental"`** (`14B`)
+   - `0x2A50` PnP ID: **`BT_SIG VID=0x005D (Realtek) PID=0x0000 ver=0x0100`** (`7B`)
+   - `0x2A38` Body Sensor Location: **`Other`** (`0`, `1B`)
    - `0x2A24` Model Number, `0x2A27` Hardware Revision, `0x2A26` Firmware Revision: **Verified `0`-byte empty (`bytes=0`, `status=0`)**
    - `0xD0FF` Realtek X0014 DFU info: `0xFFF3` = `14 00` (`protocolType=0x0014`), `0xFFF1` = `13B` (`icType=0x0B/BB2`, `spec=1`, `flags=0x1D`, `tempBuf=345`, `mtu=247`), `0xFFE0` = `62B` (`10` images `0x2790..0x279D`), `0xFFF4` = `55B` (`9` flash partition sizes `8 KiB..1024 KiB`), `0xFFE1`/`0xFFF5` = `0B` empty, `0xFFD3`/`0xFFD4` = `status=10` (ATT `0x0A`, unsupported on `0x0014`).
    - `0x01FF` `0xFF04`: `0B` empty (`status=0`).
    - `0xFEE7` `0xFEA1`: `10B` (`07 00 00 00 00 00 00 00 00 00`; format unverified).
    - `0xFEEA` `0xFEE1`: `9B` (`00 00 00 00 00 00 00 00 00`; idle zero buffer).
    - `0xFEEA` `0xFEE4`: `6B` matched watch MAC -> **redacted pre-log and now permanently excluded**.
+   - **Read-only CCCD (`0x2902`) inspection**: `0x2A19/0x2902` = `01 00` (`0x0001`), `0x2A37/0x2902` = `01 00` (`0x0001`).
 3. **Values Never Read / Blocked (Privacy & Safety)**:
    - Excluded PII/device IDs: `0x2A25` (Serial Number), `0x2A23` (System ID), `0xFFD2` (Realtek OTA MAC), `0xFEC9` (WeChat AirSync MAC), and `0xFEE4` (`FEEA` MAC-matching read).
-   - Pending safe read exploration: `0x1800` (`0x2A00`, `0x2A01`, `0x2A04`, `0x2AA6`), `0x1801` (`0x2B3A`), `0x180A` (`0x2A2A`, `0x2A50`).
-4. **Notifications Actually Received**:
-   - **None** subscribed or decoded yet (all proprietary CCCDs remain untouched).
+4. **Notifications**:
+   - `0x2A19` Battery Level: local Android listener registered (`setCharacteristicNotification(..., true)`, `cccdWrite=false`); **`0` notifications received** during `21:07:09`–`21:08:59`.
+   - `0x2A37` Heart Rate Measurement & all proprietary notify chars: **NOT registered / NOT subscribed** pending separate experiment approval.
 
 ---
 
@@ -38,16 +47,16 @@
 | Characteristic | UUID | Properties | Descriptors | Status / Notes |
 | --- | --- | --- | --- | --- |
 | Service Changed | `00002a05-0000-1000-8000-00805f9b34fb` | `INDICATE` | `0x2902` | Standard SIG; do not modify |
-| Server Supported Features | `00002b3a-0000-1000-8000-00805f9b34fb` | `READ` | — | Standard SIG; safe to read |
+| Server Supported Features | `00002b3a-0000-1000-8000-00805f9b34fb` | `READ` | — | **`None (0x00)`** (`1B`, `status=0`) |
 
 ### `SVC[1]` — Generic Access (`00001800-0000-1000-8000-00805f9b34fb`, SIG)
 
 | Characteristic | UUID | Properties | Descriptors | Status / Notes |
 | --- | --- | --- | --- | --- |
-| Device Name | `00002a00-0000-1000-8000-00805f9b34fb` | `READ` | — | Standard SIG; safe to read |
-| Appearance | `00002a01-0000-1000-8000-00805f9b34fb` | `READ` | — | Standard SIG; safe to read |
-| Peripheral Preferred Connection Parameters | `00002a04-0000-1000-8000-00805f9b34fb` | `READ` | — | Standard SIG; safe to read |
-| Central Address Resolution | `00002aa6-0000-1000-8000-00805f9b34fb` | `READ` | — | Standard SIG; safe to read |
+| Device Name | `00002a00-0000-1000-8000-00805f9b34fb` | `READ` | — | **`FireBoltt 162`** (`14B`, `status=0`) |
+| Appearance | `00002a01-0000-1000-8000-00805f9b34fb` | `READ` | — | **`Sports Watch (0x00C1)`** (`2B`, `status=0`) |
+| Peripheral Preferred Connection Parameters | `00002a04-0000-1000-8000-00805f9b34fb` | `READ` | — | **Unpopulated (`00 00 00 00 00 00 00 00`)** (`8B`, `status=0`) |
+| Central Address Resolution | `00002aa6-0000-1000-8000-00805f9b34fb` | `READ` | — | **`Not Supported (0)`** (`1B`, `status=0`) |
 
 ### `SVC[2]` — Realtek Vendor Channel (`000001ff-3c17-d293-8e48-14fe2e4da212`, Proprietary)
 
@@ -74,8 +83,8 @@
 | Firmware Revision String | `00002a26-0000-1000-8000-00805f9b34fb` | `READ` | Empty (`bytes=0`, `status=0`; not retried) |
 | Software Revision String | `00002a28-0000-1000-8000-00805f9b34fb` | `READ` | **`MOY-DXC3-2.0.4`** (`bytes=14`, `status=0`) |
 | System ID | `00002a23-0000-1000-8000-00805f9b34fb` | `READ` | **Excluded — do NOT read or publish** |
-| IEEE 11073-20601 Regulatory Cert. | `00002a2a-0000-1000-8000-00805f9b34fb` | `READ` | Unread (safe optional read) |
-| PnP ID | `00002a50-0000-1000-8000-00805f9b34fb` | `READ` | Unread (safe optional read) |
+| IEEE 11073-20601 Regulatory Cert. | `00002a2a-0000-1000-8000-00805f9b34fb` | `READ` | **`FE 00` + `"experimental"`** (`14B`, `status=0`) |
+| PnP ID | `00002a50-0000-1000-8000-00805f9b34fb` | `READ` | **`BT_SIG VID=0x005D (Realtek) PID=0x0000 ver=0x0100`** (`7B`, `status=0`) |
 
 ### `SVC[5]` — Realtek OTA / DFU & Image Info (`0000d0ff-3c17-d293-8e48-14fe2e4da212`, Proprietary)
 
@@ -135,8 +144,8 @@
 
 | Characteristic | Parent Service | Properties | CCCD | Identity & Risk Assessment | Subscription Decision |
 | --- | --- | --- | --- | --- | --- |
-| `0x2A19` Battery Level | `0x180F` | `READ, NOTIFY` | `0x2902` | Standard SIG battery percentage; **low risk** | Safe when explicitly enabled |
-| `0x2A37` HR Measurement | `0x180D` | `NOTIFY` | `0x2902` | Standard SIG optical HR stream; **low risk** | Requires explicit approval |
+| `0x2A19` Battery Level | `0x180F` | `READ, NOTIFY` | `0x2902` (`0x0001` remote) | Standard SIG battery percentage; local listener active (`cccdWrite=false`), `count=0` | Passive monitoring active; **no CCCD write needed** |
+| `0x2A37` HR Measurement | `0x180D` | `NOTIFY` | `0x2902` (`0x0001` remote) | Standard SIG optical HR stream; **low risk** | **Requires separate experiment approval** |
 | `0x2A05` Service Changed | `0x1801` | `INDICATE` | `0x2902` | Standard SIG GATT database change indication | OS-managed; do not alter |
 | `0xFF03` | `000001ff-3c17-...` | `NOTIFY` | `0x2902` | Realtek vendor notify; **unknown trigger/payload** | **Do NOT subscribe yet** |
 | `0xFF04` | `000001ff-3c17-...` | `READ, WRITE` | None | **Not notify-capable**; paired write/status register | **Do NOT write** |
@@ -157,12 +166,10 @@
 
 ---
 
-## 5. Safe Next Read-Only Experiments (Strictly No Writes / No CCCDs)
+## 5. Safe Next Experiments (Pending Approval)
 
-1. **Standard SIG `READ`-only completions (zero risk)**:
-   - `0x1800`: `0x2A00` (Device Name), `0x2A01` (Appearance), `0x2A04` (PPCP), `0x2AA6` (Central Address Resolution)
-   - `0x1801`: `0x2B3A` (Server Supported Features)
-   - `0x180A`: `0x2A2A` (Regulatory Cert List), `0x2A50` (PnP ID)
-2. **Low-risk standard notification observation (only upon explicit user approval)**:
-   - `0x180F` (`0x2A19` Battery Level CCCD) and `0x180D` (`0x2A37` Heart Rate Measurement CCCD) remain natural passive telemetry candidates once approved.
+1. **Completed Standard SIG `READ`s (`0x1800`, `0x1801`, `0x180A`)**: All 7 remaining standard characteristics read cleanly with `status=0` in Run 5 ([standard-gatt-and-cccd-run5.md](./evidence/standard-gatt-and-cccd-run5.md)).
+2. **Controlled Heart Rate (`0x2A37`) Notification Experiment (Requires Explicit Approval)**:
+   - Because remote `0x2A37/0x2902` already reads `0x0001` over the shared bonded link, **Stage 1** proposes registering only local `setCharacteristicNotification(hrChar, true)` (`cccdWrite=false`) while wearing/measuring HR on the watch.
+   - **Stage 2 (`writeDescriptor`)** remains gated on explicit separate approval and would only be requested if Stage 1 receives zero `0x2A37` packets.
 3. **Do NOT retry or re-read**: `0xFFD3`/`0xFFD4` (`status=10` on `0x0014`), empty `0x2A24`/`0x2A26`/`0x2A27`, or sensitive MAC/IDs (`0x2A25`, `0x2A23`, `0xFFD2`, `0xFEC9`, `0xFEE4`).
