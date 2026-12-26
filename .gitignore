@@ -1,0 +1,39 @@
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+._*
+
+# Editor / IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# Environment & secrets
+.env
+.env.*
+*.pem
+*.key
+
+# Raw device captures, logs, and private dumps (never commit PII, tokens, or raw HCI logs)
+*.log
+*.txt
+!requirements.txt
+*.btsnoop
+btsnoop_hci*
+bugreport*
+*.ab
+*.apk
+dumps/
+captures/
+raw-logs/
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Node
+node_modules/
