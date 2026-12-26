@@ -65,4 +65,49 @@ class GattParsersTest {
         assertEquals("4F 4B 00", safe.hex)
         assertEquals("OK", safe.ascii)
     }
+
+    @Test
+    fun parsesVerifiedRealtekX0014PayloadsWithBoundsChecks() {
+        assertEquals(0x0014, GattParsers.parseRealtekProtocolType(byteArrayOf(0x14, 0x00)))
+        assertNull(GattParsers.parseRealtekProtocolType(byteArrayOf(0x14)))
+
+        val fff1 = byteArrayOf(
+            0x0B, 0x01, 0x1D, 0x00, 0x59, 0x01, 0x00, 0xF7.toByte(),
+            0x00, 0x00, 0x00, 0x00, 0x00,
+        )
+        val info = GattParsers.parseRealtekDeviceInfoX0014(fff1)!!
+        assertEquals("BB2", info.icFamily)
+        assertEquals(1, info.specVersion)
+        assertEquals(0x1D, info.featureFlags)
+        assertEquals(0x0159, info.otaTempBufferSize)
+        assertEquals(247, info.mtu)
+        assertNull(GattParsers.parseRealtekDeviceInfoX0014(byteArrayOf(0x0B, 0x01, 0x1D)))
+
+        val ffe0 = byteArrayOf(
+            0x00, 0x02,
+            0x90.toByte(), 0x27, 0x01, 0x00, 0x00, 0x00,
+            0x93.toByte(), 0x27, 0x40, 0x10, 0x80.toByte(), 0x66,
+        )
+        val versions = GattParsers.parseRealtekImageVersions(ffe0)!!
+        assertEquals(0, versions.bankIndicator)
+        assertEquals(2, versions.entries.size)
+        assertEquals("OTA Header", versions.entries[0].imageName)
+        assertEquals("App", versions.entries[1].imageName)
+        assertEquals(0x66801040L, versions.entries[1].versionRaw)
+        // Truncated record rejected cleanly
+        assertNull(GattParsers.parseRealtekImageVersions(byteArrayOf(0x00, 0x02, 0x90.toByte(), 0x27)))
+
+        val fff4 = byteArrayOf(
+            0x02,
+            0x91.toByte(), 0x27, 0x00, 0x20, 0x00, 0x00,
+            0x93.toByte(), 0x27, 0x00, 0x00, 0x10, 0x00,
+        )
+        val sizes = GattParsers.parseRealtekImageSectionSizes(fff4)!!
+        assertEquals(2, sizes.entries.size)
+        assertEquals("Secure Boot Loader", sizes.entries[0].imageName)
+        assertEquals(8192L, sizes.entries[0].sizeBytes)
+        assertEquals("App", sizes.entries[1].imageName)
+        assertEquals(1_048_576L, sizes.entries[1].sizeBytes)
+        assertNull(GattParsers.parseRealtekImageSectionSizes(byteArrayOf(0x02, 0x91.toByte())))
+    }
 }

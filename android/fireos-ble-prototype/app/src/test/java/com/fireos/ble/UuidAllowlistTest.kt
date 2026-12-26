@@ -22,7 +22,6 @@ class UuidAllowlistTest {
         assertTrue(UuidAllowlist.isReadAllowed(UuidAllowlist.REALTEK_01FF_SERVICE, UuidAllowlist.FF04_VENDOR_READ))
         assertTrue(UuidAllowlist.isReadAllowed(UuidAllowlist.FEE7_SERVICE, UuidAllowlist.FEA1_VENDOR_READ))
         assertTrue(UuidAllowlist.isReadAllowed(UuidAllowlist.FEEA_SERVICE, UuidAllowlist.FEE1_VENDOR_READ))
-        assertTrue(UuidAllowlist.isReadAllowed(UuidAllowlist.FEEA_SERVICE, UuidAllowlist.FEE4_VENDOR_READ))
     }
 
     @Test
@@ -33,6 +32,7 @@ class UuidAllowlistTest {
         assertFalse(UuidAllowlist.isReadAllowed(UuidAllowlist.D0FF_SERVICE, UuidAllowlist.FFD1_OTA_CONTROL_BLOCKED))
         assertFalse(UuidAllowlist.isReadAllowed(UuidAllowlist.D0FF_SERVICE, UuidAllowlist.FFD2_MAC_EXCLUDED))
         assertFalse(UuidAllowlist.isReadAllowed(UuidAllowlist.FEE7_SERVICE, UuidAllowlist.FEC9_MAC_EXCLUDED))
+        assertFalse(UuidAllowlist.isReadAllowed(UuidAllowlist.FEEA_SERVICE, UuidAllowlist.FEE4_MAC_EXCLUDED))
         assertFalse(UuidAllowlist.isReadAllowed(UuidAllowlist.FEEA_SERVICE, UuidAllowlist.FEE2_WRITE_BLOCKED))
         assertFalse(UuidAllowlist.isReadAllowed(UuidAllowlist.REALTEK_02FD_SERVICE_BLOCKED, UuidAllowlist.FD03_WRITE_BLOCKED))
         assertFalse(UuidAllowlist.isReadAllowed(UuidAllowlist.FEEA_SERVICE, UuidAllowlist.FFD3_PATCH_VERSION))
