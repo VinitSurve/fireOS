@@ -45,6 +45,11 @@ data class WatchTelemetrySnapshot(
     val batteryPassiveNotifyRegistered: Boolean = false,
     val batteryNotifyCount: Int = 0,
     val lastBatteryNotifyPercent: Int? = null,
+    val hrPassiveNotifyRegistered: Boolean = false,
+    val hrNotifyCount: Int = 0,
+    val lastHeartRateBpm: Int? = null,
+    val lastHeartRateDetails: String? = null,
+    val hrPacketLog: List<String> = emptyList(),
     val discoveredServices: List<String> = emptyList(),
     val proprietaryReads: List<String> = emptyList(),
 )
@@ -83,6 +88,8 @@ class ReadOnlyGattClient(private val context: Context) {
     @Volatile
     private var queue: GattOperationQueue<GattReadOp>? = null
 
+    private val registeredLocalNotifyChars = mutableListOf<BluetoothGattCharacteristic>()
+
     @SuppressLint("MissingPermission")
     fun connect(device: BluetoothDevice) {
         synchronized(lock) {
@@ -108,8 +115,16 @@ class ReadOnlyGattClient(private val context: Context) {
         connectedMac = null
         val current = gatt
         gatt = null
-        current?.disconnect()
-        current?.close()
+        if (current != null) {
+            registeredLocalNotifyChars.forEach { ch ->
+                runCatching { current.setCharacteristicNotification(ch, false) }
+            }
+            registeredLocalNotifyChars.clear()
+            current.disconnect()
+            current.close()
+        } else {
+            registeredLocalNotifyChars.clear()
+        }
     }
 
     private val gattCallback = object : BluetoothGattCallback() {
@@ -198,18 +213,14 @@ class ReadOnlyGattClient(private val context: Context) {
                 }
             }
 
-            // Register local-only passive listener on 0x2A19 Battery Level (no 0x2902 CCCD write).
+            // Register local-only passive listeners on 0x2A19 and 0x2A37 (strictly no 0x2902 CCCD writes).
             val batteryChar = client.getService(UuidAllowlist.BATTERY_SERVICE)
                 ?.getCharacteristic(UuidAllowlist.BATTERY_LEVEL)
-            val batteryLocalNotifyOk = if (batteryChar != null) {
-                client.setCharacteristicNotification(batteryChar, true)
-            } else {
-                false
-            }
-            Log.i(
-                "FireOSBle",
-                "PassiveNotifyLocal uuid=${UuidAllowlist.BATTERY_LEVEL} enabled=$batteryLocalNotifyOk cccdWrite=false",
-            )
+            val batteryLocalNotifyOk = registerLocalNotify(client, batteryChar)
+
+            val hrChar = client.getService(UuidAllowlist.HEART_RATE_SERVICE)
+                ?.getCharacteristic(UuidAllowlist.HEART_RATE_MEASUREMENT)
+            val hrLocalNotifyOk = registerLocalNotify(client, hrChar)
 
             // Skip standard characteristics verified empty in Runs 1-2, plus legacy OTA chars
             // (FFD3/FFD4) that return ATT 0x0A (status=10) on Realtek protocolType=0x0014.
@@ -241,6 +252,7 @@ class ReadOnlyGattClient(private val context: Context) {
             _snapshot.value = _snapshot.value.copy(
                 connectionState = WatchConnectionState.READY,
                 batteryPassiveNotifyRegistered = batteryLocalNotifyOk,
+                hrPassiveNotifyRegistered = hrLocalNotifyOk,
                 discoveredServices = summaryLines,
                 proprietaryReads = emptyList(),
             )
@@ -341,16 +353,62 @@ class ReadOnlyGattClient(private val context: Context) {
         }
 
         private fun handleCharacteristicChanged(uuid: UUID, value: ByteArray) {
+            val hex = GattParsers.formatHexBytes(value)
             if (uuid == UuidAllowlist.BATTERY_LEVEL) {
                 val pct = GattParsers.parseBatteryLevel(value)
-                Log.i("FireOSBle", "Notify uuid=$uuid bytes=${value.size} percent=$pct")
+                Log.i("FireOSBle", "Notify uuid=$uuid bytes=${value.size} hex=[$hex] percent=$pct")
                 val current = _snapshot.value
                 _snapshot.value = current.copy(
                     batteryPercent = pct ?: current.batteryPercent,
                     batteryNotifyCount = current.batteryNotifyCount + 1,
                     lastBatteryNotifyPercent = pct,
                 )
+            } else if (uuid == UuidAllowlist.HEART_RATE_MEASUREMENT) {
+                val parsed = GattParsers.parseHeartRateMeasurement(value)
+                val details = if (parsed != null) {
+                    val width = if (parsed.is16Bit) "16b" else "8b"
+                    val energyPart = parsed.energyExpendedKj?.let { " energy=${it}kJ" } ?: ""
+                    val rrPart = if (parsed.rrIntervalsRaw.isNotEmpty()) " rr=${parsed.rrIntervalsRaw}" else ""
+                    "$width contact=${parsed.sensorContact}$energyPart$rrPart"
+                } else {
+                    "invalid_payload"
+                }
+                Log.i(
+                    "FireOSBle",
+                    "Notify uuid=$uuid bytes=${value.size} hex=[$hex] bpm=${parsed?.bpm} details=\"$details\"",
+                )
+                val current = _snapshot.value
+                val newCount = current.hrNotifyCount + 1
+                val entry = "#$newCount: ${parsed?.bpm?.let { "$it bpm" } ?: "invalid"} [$hex] ($details)"
+                val updatedLog = (current.hrPacketLog + entry).takeLast(12)
+                _snapshot.value = current.copy(
+                    hrNotifyCount = newCount,
+                    lastHeartRateBpm = parsed?.bpm ?: current.lastHeartRateBpm,
+                    lastHeartRateDetails = details,
+                    hrPacketLog = updatedLog,
+                )
             }
+        }
+
+        @SuppressLint("MissingPermission")
+        private fun registerLocalNotify(
+            client: BluetoothGatt,
+            characteristic: BluetoothGattCharacteristic?,
+        ): Boolean {
+            if (characteristic == null ||
+                !UuidAllowlist.isLocalNotifyAllowed(characteristic.service?.uuid, characteristic.uuid)
+            ) {
+                return false
+            }
+            val enabled = client.setCharacteristicNotification(characteristic, true)
+            if (enabled) {
+                synchronized(lock) { registeredLocalNotifyChars.add(characteristic) }
+            }
+            Log.i(
+                "FireOSBle",
+                "PassiveNotifyLocal uuid=${characteristic.uuid} enabled=$enabled cccdWrite=false",
+            )
+            return enabled
         }
 
         private fun handleRead(uuid: UUID, status: Int, value: ByteArray) {

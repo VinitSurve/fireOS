@@ -41,6 +41,14 @@ data class RealtekImageSectionSizesX0014(
     val entries: List<RealtekImageSectionSizeEntry>,
 )
 
+data class HeartRateMeasurement(
+    val bpm: Int,
+    val is16Bit: Boolean,
+    val sensorContact: String,
+    val energyExpendedKj: Int?,
+    val rrIntervalsRaw: List<Int>,
+)
+
 /** Pure bounds-checked parsers and formatters for standard and vetted proprietary GATT payloads. */
 object GattParsers {
     private val REALTEK_IMAGE_NAMES: Map<Int, String> = mapOf(
@@ -249,6 +257,53 @@ object GattParsers {
             0x0003 -> "Notify+Indicate (0x0003)"
             else -> "0x%04X".format(value)
         }
+    }
+
+    /**
+     * Decode standard SIG 0x2A37 Heart Rate Measurement payload (8-bit and 16-bit formats)
+     * with strict bounds validation on flags, optional energy expended, and RR intervals.
+     */
+    fun parseHeartRateMeasurement(payload: ByteArray): HeartRateMeasurement? {
+        if (payload.size < 2) return null
+        val flags = payload[0].toInt() and 0xFF
+        val is16Bit = (flags and 0x01) != 0
+        val bpm: Int
+        var offset: Int
+        if (is16Bit) {
+            bpm = decodeUInt16LE(payload, 1) ?: return null
+            offset = 3
+        } else {
+            bpm = payload[1].toInt() and 0xFF
+            offset = 2
+        }
+        val sensorContact = when ((flags shr 1) and 0x03) {
+            2 -> "not_detected"
+            3 -> "detected"
+            else -> "not_supported"
+        }
+        val energyExpendedKj = if ((flags and 0x08) != 0) {
+            val kj = decodeUInt16LE(payload, offset) ?: return null
+            offset += 2
+            kj
+        } else {
+            null
+        }
+        val rrIntervals = mutableListOf<Int>()
+        if ((flags and 0x10) != 0) {
+            if ((payload.size - offset) % 2 != 0) return null
+            while (offset + 2 <= payload.size) {
+                val rr = decodeUInt16LE(payload, offset) ?: return null
+                rrIntervals.add(rr)
+                offset += 2
+            }
+        }
+        return HeartRateMeasurement(
+            bpm = bpm,
+            is16Bit = is16Bit,
+            sensorContact = sensorContact,
+            energyExpendedKj = energyExpendedKj,
+            rrIntervalsRaw = rrIntervals,
+        )
     }
 
     fun formatProperties(properties: Int): String {

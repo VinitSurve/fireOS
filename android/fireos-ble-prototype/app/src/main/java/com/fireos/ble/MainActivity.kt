@@ -82,7 +82,12 @@ class MainActivity : AppCompatActivity() {
                     appendLine("PnP ID (0x2A50): ${fmt(snap.pnpId)}")
                     appendLine("Battery CCCD (0x2A19/0x2902): ${fmt(snap.batteryCccdState)}")
                     appendLine("Battery Notify (local-only): registered=${snap.batteryPassiveNotifyRegistered}, count=${snap.batteryNotifyCount}, last=${snap.lastBatteryNotifyPercent?.let { "$it%" } ?: "--"}")
-                    appendLine("HR CCCD (0x2A37/0x2902): ${fmt(snap.heartRateCccdState)} (notify NOT enabled)")
+                    appendLine("HR CCCD (0x2A37/0x2902): ${fmt(snap.heartRateCccdState)}")
+                    appendLine("HR Notify (local-only, cccdWrite=false): registered=${snap.hrPassiveNotifyRegistered}, count=${snap.hrNotifyCount}, last=${snap.lastHeartRateBpm?.let { "$it bpm" } ?: "--"} (${fmt(snap.lastHeartRateDetails)})")
+                    if (snap.hrPacketLog.isNotEmpty()) {
+                        appendLine("Recent HR Packets:")
+                        snap.hrPacketLog.forEach { appendLine("  $it") }
+                    }
                     if (snap.proprietaryReads.isNotEmpty()) {
                         appendLine()
                         appendLine("Vetted Proprietary READs (${snap.proprietaryReads.size}):")

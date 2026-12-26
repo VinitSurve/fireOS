@@ -92,6 +92,11 @@ object UuidAllowlist {
         HEART_RATE_SERVICE to setOf(HEART_RATE_MEASUREMENT),
     )
 
+    private val ALLOWED_LOCAL_NOTIFY_PAIRS: Map<UUID, Set<UUID>> = mapOf(
+        BATTERY_SERVICE to setOf(BATTERY_LEVEL),
+        HEART_RATE_SERVICE to setOf(HEART_RATE_MEASUREMENT),
+    )
+
     private val VETTED_PROPRIETARY_READ_PAIRS: Map<UUID, Set<UUID>> = mapOf(
         D0FF_SERVICE to setOf(
             FFD3_PATCH_VERSION,
@@ -142,5 +147,11 @@ object UuidAllowlist {
             return false
         }
         return ALLOWED_CCCD_READ_PAIRS[serviceUuid]?.contains(characteristicUuid) == true
+    }
+
+    /** Local Android notification registration (no CCCD writes) is allowed only for 0x2A19 & 0x2A37. */
+    fun isLocalNotifyAllowed(serviceUuid: UUID?, characteristicUuid: UUID?): Boolean {
+        if (serviceUuid == null || characteristicUuid == null) return false
+        return ALLOWED_LOCAL_NOTIFY_PAIRS[serviceUuid]?.contains(characteristicUuid) == true
     }
 }
