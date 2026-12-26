@@ -55,3 +55,12 @@
 ## 4. New Finding: 10 Total GATT Services
 
 - `FireOSBle: Services discovered=10` proves the Fire-Boltt 162 exposes **10** primary GATT services in Android's `BluetoothGatt.services` list (one service beyond the 9 visible above the fold in the initial nRF Connect `CLIENT` screenshots, likely below `0x180D`).
+
+---
+
+## 5. Follow-Up Verification (`20:31`, `PID 16645`)
+
+- At `20:30:02.761`–`20:30:02.796`, the prior `PID 4062` process was terminated by Android (`signal 9`, `GATT_Deregister gatt_if=11`) with no prior in-app `disconnect()` / `close()`.
+- At `20:31:24.454`, launching from the home screen started a new process `PID 16645`, which ran a single `connect()` (`20:31:30.938`) → `onClientConnectionState(status=0, clientIf=11)` → `discoverServices()` → `onSearchComplete(Status=0)` → `FireOSBle: Services discovered=10, queuedReads=7` → all 7 reads `status=0` (`20:31:31.416`–`20:31:33.393`).
+- `GATT Client Map` confirmed `appId=8` (`com.crrepa.band.dafit`), `appId=9`/`10` (`no.nordicsemi.android.mcp`), and `appId=11` (`com.fireos.ble.prototype`) all simultaneously connected to `E5:4B:CC:30:84:85`.
+- **In-App Same-PID Cycle Status**: Still **UNVERIFIED** — neither `PID 4062` nor `PID 16645` recorded an in-app `disconnect()` / `close()` followed by a new `connect()` within the same process.
