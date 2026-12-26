@@ -161,6 +161,19 @@ class ParseNrfLogTests(unittest.TestCase):
         self.assertIsNotNone(fff4)
         self.assertEqual(fff4["entries"][1]["size_bytes"], 1048576)
 
+    def test_parse_std_read_desc_read_and_notify_logcat(self) -> None:
+        log = """
+12-26 21:07:12.883 I/FireOSBle(29359): StdRead uuid=00002a50-0000-1000-8000-00805f9b34fb status=0 bytes=7 hex=[01 5D 00 00 00 00 01]
+12-26 21:07:16.182 I/FireOSBle(29359): DescRead char=00002a19-0000-1000-8000-00805f9b34fb desc=00002902-0000-1000-8000-00805f9b34fb status=0 bytes=2 hex=[01 00] state="Notify Enabled (0x0001)"
+12-26 21:07:16.510 I/FireOSBle(29359): DescRead char=00002a37-0000-1000-8000-00805f9b34fb desc=00002902-0000-1000-8000-00805f9b34fb status=0 bytes=2 hex=[01 00] state="Notify Enabled (0x0001)"
+"""
+        parsed = parse_fireosble_logcat(log)
+        self.assertEqual(len(parsed["standard_reads"]), 1)
+        self.assertEqual(parsed["standard_reads"][0]["hex"], "01 5D 00 00 00 00 01")
+        self.assertEqual(len(parsed["descriptor_reads"]), 2)
+        self.assertEqual(parsed["descriptor_reads"][0]["state"], "Notify Enabled (0x0001)")
+        self.assertEqual(parsed["notifications"], [])
+
 
 if __name__ == "__main__":
     unittest.main()

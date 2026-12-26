@@ -78,6 +78,18 @@ FIREOS_PROP_READ_RE = re.compile(
     r"FireOSBle(?:\(\d+\))?:\s+PropRead\s+uuid=(?P<uuid>[0-9a-fA-F-]+)\s+status=(?P<status>-?\d+)\s+"
     r"bytes=(?P<bytes>\d+)\s+hex=\[(?P<hex>\[[^\]]+\]|[^\]]+)\]"
 )
+FIREOS_STD_READ_RE = re.compile(
+    r"FireOSBle(?:\(\d+\))?:\s+StdRead\s+uuid=(?P<uuid>[0-9a-fA-F-]+)\s+status=(?P<status>-?\d+)\s+"
+    r"bytes=(?P<bytes>\d+)\s+hex=\[(?P<hex>[^\]]+)\]"
+)
+FIREOS_DESC_READ_RE = re.compile(
+    r"FireOSBle(?:\(\d+\))?:\s+DescRead\s+char=(?P<char_uuid>[0-9a-fA-F-]+)\s+"
+    r"desc=(?P<desc_uuid>[0-9a-fA-F-]+)\s+status=(?P<status>-?\d+)\s+bytes=(?P<bytes>\d+)\s+"
+    r"hex=\[(?P<hex>[^\]]+)\]\s+state=\"(?P<state>[^\"]*)\""
+)
+FIREOS_NOTIFY_RE = re.compile(
+    r"FireOSBle(?:\(\d+\))?:\s+Notify\s+uuid=(?P<uuid>[0-9a-fA-F-]+)\s+bytes=(?P<bytes>\d+)"
+)
 
 
 def parse_hex_bytes(hex_text: str) -> bytes | None:
@@ -271,7 +283,10 @@ def parse_fireosble_logcat(content: str) -> dict[str, Any]:
     """Parse FireOSBle logcat inventory and read telemetry lines into structured JSON."""
     services: list[dict[str, Any]] = []
     reads: list[dict[str, Any]] = []
+    standard_reads: list[dict[str, Any]] = []
+    descriptor_reads: list[dict[str, Any]] = []
     proprietary_reads: list[dict[str, Any]] = []
+    notifications: list[dict[str, Any]] = []
     current_service: dict[str, Any] | None = None
 
     for line in content.splitlines():
@@ -320,6 +335,47 @@ def parse_fireosble_logcat(content: str) -> dict[str, Any]:
             )
             continue
 
+        std_match = FIREOS_STD_READ_RE.search(line)
+        if std_match:
+            uuid = normalize_uuid(std_match.group("uuid"))
+            placeholder = redaction_label(uuid)
+            standard_reads.append(
+                {
+                    "uuid": uuid,
+                    "status": int(std_match.group("status")),
+                    "bytes": int(std_match.group("bytes")),
+                    "hex": placeholder if placeholder else std_match.group("hex").strip(),
+                    "sensitive": is_sensitive_uuid(uuid),
+                }
+            )
+            continue
+
+        desc_match = FIREOS_DESC_READ_RE.search(line)
+        if desc_match:
+            descriptor_reads.append(
+                {
+                    "char_uuid": normalize_uuid(desc_match.group("char_uuid")),
+                    "desc_uuid": normalize_uuid(desc_match.group("desc_uuid")),
+                    "status": int(desc_match.group("status")),
+                    "bytes": int(desc_match.group("bytes")),
+                    "hex": desc_match.group("hex").strip(),
+                    "state": desc_match.group("state"),
+                }
+            )
+            continue
+
+        notify_match = FIREOS_NOTIFY_RE.search(line)
+        if notify_match:
+            uuid = normalize_uuid(notify_match.group("uuid"))
+            notifications.append(
+                {
+                    "uuid": uuid,
+                    "bytes": int(notify_match.group("bytes")),
+                    "sensitive": is_sensitive_uuid(uuid),
+                }
+            )
+            continue
+
         read_match = FIREOS_READ_RE.search(line)
         if read_match:
             uuid = normalize_uuid(read_match.group("uuid"))
@@ -337,7 +393,10 @@ def parse_fireosble_logcat(content: str) -> dict[str, Any]:
         "characteristic_count": sum(len(s["characteristics"]) for s in services),
         "services": services,
         "reads": reads,
+        "standard_reads": standard_reads,
+        "descriptor_reads": descriptor_reads,
         "proprietary_reads": proprietary_reads,
+        "notifications": notifications,
     }
 
 
