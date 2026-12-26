@@ -97,3 +97,44 @@ flowchart LR
 - **Coexistence with Da Fit**: If both FireOS and Da Fit write commands or `0x2902` CCCDs to `0xFEEA` on the same bonded ACL simultaneously, watch state updates and `0xFEE1` responses can interleave. Passive observation works side-by-side; active `0xFEE2` command testing should be clearly isolated or explicitly coordinated with Da Fit paused only upon user approval.
 - **No Sensitive Message Logging**: Notification titles, message bodies, caller numbers, WhatsApp sender names, and OpenGym `ogt_...` API tokens must stay strictly in volatile memory (Android `EncryptedSharedPreferences` for user tokens) and never enter `Logcat` or committed files.
 - **Watch Flash Safety**: Do **not** experiment with `0xFEE5` watchface/music file transfers or `0xD0FF` (`0xFFD1`) OTA characteristics.
+
+---
+
+## 5. Milestone 3A Implementation Summary (Offline Codec & Notification Collector)
+
+Milestone 3A implemented the offline `0xFE 0xEA` protocol codec and modular Android notification collector without altering any existing BLE/HR code or performing any watch writes.
+
+### 5.1 Offline `0xFE 0xEA` Protocol Codec
+
+- **Python**: `scripts/feea_codec.py` (`FeeaFrame`, `FeeaCodecError`, `encode_frame`, `decode_frame`) with tests in `tests/test_feea_codec.py`.
+- **Android / Kotlin**: `com.fireos.protocol.FeeaFrameCodec` (`FeeaFrame`, `FeeaCodecException`, `encode`, `decode`) and `CrrepaMessageType` / `CrrepaPhoneOperationType` in `CrrepaProtocolConstants.kt`, with JVM tests in `FeeaFrameCodecTest.kt`.
+- **Canonical Framing Rules**:
+  - Header length = `5` bytes (`[0xFE, 0xEA, lenFlags, lenLow, cmdId]`).
+  - Short frames (`5..19` total bytes / `0..14` payload bytes): `byte[2] = 0x10`, `byte[3] = totalLen & 0xFF`.
+  - Extended frames (`20..4095` total bytes / `15..4090` payload bytes): `byte[2] = 0x20 | ((totalLen >> 8) & 0x0F)`, `byte[3] = totalLen & 0xFF`.
+  - Non-canonical length encodings (e.g., `0x10` with `len >= 20`, or `0x20` with `len < 20`), bad magic bytes, truncated payloads, trailing bytes, out-of-range command IDs, and oversized payloads (> `4090` bytes) are rejected cleanly.
+
+### 5.2 Android Notification Collector Architecture
+
+```text
+FireOsNotificationListenerService (Android framework bridge)
+    -> NotificationNormalizer (control-char strip, bigText/text resolution, length caps, SHA-256 key hash)
+    -> NotificationFilter (collection toggle, self/system blocklist, allowlist/all-apps mode, ongoing filter)
+    -> FireOsNotification (immutable model with redacted toString())
+    -> FireOsNotificationTransport (Milestone 3A wires NoOpNotificationTransport only)
+```
+
+- `FireOsNotificationListenerService` and `NotificationAccessHelper` isolate Android API calls (`StatusBarNotification`, `Bundle`, `NotificationManagerCompat`) so pure pipeline components run cleanly under JVM unit tests and handle missing extras or `SecurityException` / denied notification access gracefully without crashing.
+- Manifest declaration (`app/src/main/AndroidManifest.xml`) registers `com.fireos.notification.FireOsNotificationListenerService` with `android.permission.BIND_NOTIFICATION_LISTENER_SERVICE`. Enabling access requires explicit user consent in Android OS Settings (`Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS`).
+
+### 5.3 Privacy Behavior & Safety Guarantees
+
+- **Disabled by default**: `FireOsNotificationCollector.coordinator` starts with `collectionEnabled = false`. Turning collection off immediately clears all tracked notification key hashes via `clearTransientState()`.
+- **Zero default persistence**: Notifications are processed strictly in volatile memory; no Room database, SQLite table, file log, or `SharedPreferences` storage is written.
+- **Zero content logging**: `RawNotificationInput.toString()` and `FireOsNotification.toString()` emit only package name, lengths, timestamps, and a 12-hex-char SHA-256 hash of Android's notification key — never message titles, bodies, OTPs, sender identifiers, or auth codes.
+- **Zero BLE or watch writes**: `NoOpNotificationTransport` counts dispatched events in memory and performs zero GATT writes, zero CCCD writes, and zero interactions with `ReadOnlyGattClient`, `com.fireos.ble`, or Da Fit.
+
+### 5.4 Verified Facts vs. Unverified Scope in Milestone 3A
+
+- **Verified offline**: Static DEX `0xFE 0xEA` frame layout & constants from `com.crrepa.band.dafit`; Python unit suite (`15/15` tests passed); Kotlin JVM unit suite (`26/26` tests passed across `com.fireos.ble`, `com.fireos.protocol`, and `com.fireos.notification`); debug APK build (`./gradlew assembleDebug`).
+- **Unverified / deferred to later milestones**: Which notification icons (`CRPBleMessageType`), UTF-8 payload limits, or capability queries `MOY-DXC3-2.0.4` honors on the watch; physical on-device `NotificationListenerService` binding/UI permission flow on the Redmi 10 Prime (not exercised in Milestone 3A).
