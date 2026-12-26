@@ -124,9 +124,11 @@
           "name": "Vendor Read/Write Channel 0xFF04",
           "properties": ["READ", "WRITE"],
           "descriptors": [],
-          "verification_status": "confirmed_live_inventory",
-          "value_read": false,
-          "safety_policy": "read_candidate_do_not_write"
+          "verification_status": "confirmed_live_read",
+          "value_read": true,
+          "observed_value": "(empty)",
+          "observed_bytes": 0,
+          "safety_policy": "read_only_safe_do_not_write"
         }
       ]
     },
@@ -146,7 +148,7 @@
           "descriptors": ["0x2902"],
           "verification_status": "confirmed_live_read",
           "value_read": true,
-          "observed_value": "71% (Runs 2-3; 72% Run 1)",
+          "observed_value": "70%–72% (Runs 1–4)",
           "observed_bytes": 1,
           "safety_policy": "read_only_safe"
         }
@@ -294,82 +296,98 @@
         {
           "uuid": "0000ffd3-0000-1000-8000-00805f9b34fb",
           "short_uuid": "0xFFD3",
-          "name": "Realtek OTA Patch Version (Hypothesized)",
+          "name": "Realtek Legacy OTA Patch Version",
           "properties": ["READ"],
           "descriptors": [],
-          "verification_status": "confirmed_live_inventory",
-          "value_read": false,
-          "safety_policy": "read_candidate_vetted"
+          "verification_status": "confirmed_gatt_error_status_10",
+          "value_read": true,
+          "observed_value": "(ATT 0x0A status=10 on protocolType=0x0014; not retried)",
+          "observed_bytes": 0,
+          "safety_policy": "unsupported_on_protocol_0x14_do_not_retry"
         },
         {
           "uuid": "0000ffd4-0000-1000-8000-00805f9b34fb",
           "short_uuid": "0xFFD4",
-          "name": "Realtek OTA App Version (Hypothesized)",
+          "name": "Realtek Legacy OTA App Version",
           "properties": ["READ"],
           "descriptors": [],
-          "verification_status": "confirmed_live_inventory",
-          "value_read": false,
-          "safety_policy": "read_candidate_vetted"
+          "verification_status": "confirmed_gatt_error_status_10",
+          "value_read": true,
+          "observed_value": "(ATT 0x0A status=10 on protocolType=0x0014; not retried)",
+          "observed_bytes": 0,
+          "safety_policy": "unsupported_on_protocol_0x14_do_not_retry"
         },
         {
           "uuid": "0000fff1-0000-1000-8000-00805f9b34fb",
           "short_uuid": "0xFFF1",
-          "name": "Realtek OTA Device Info (Hypothesized)",
+          "name": "Realtek X0014 OTA Device Info",
           "properties": ["READ"],
           "descriptors": [],
-          "verification_status": "confirmed_live_inventory",
-          "value_read": false,
-          "safety_policy": "read_candidate_vetted"
+          "verification_status": "confirmed_live_read_and_decoded",
+          "value_read": true,
+          "observed_value": "0B 01 1D 00 59 01 00 F7 00 00 00 00 00 (ic=BB2/0x0B, spec=1, flags=0x1D, tempBuf=345, mtu=247)",
+          "observed_bytes": 13,
+          "safety_policy": "read_only_safe"
         },
         {
           "uuid": "0000ffe0-0000-1000-8000-00805f9b34fb",
           "short_uuid": "0xFFE0",
-          "name": "Realtek DFU Info 0xFFE0",
+          "name": "Realtek Active Image Version Table",
           "properties": ["READ"],
           "descriptors": [],
-          "verification_status": "confirmed_live_inventory",
-          "value_read": false,
-          "safety_policy": "read_candidate_vetted"
+          "verification_status": "confirmed_live_read_and_decoded",
+          "value_read": true,
+          "observed_value": "00 0A [10x6B imageId+versionRaw entries: 0x2790..0x279D]",
+          "observed_bytes": 62,
+          "safety_policy": "read_only_safe"
         },
         {
           "uuid": "0000ffe1-0000-1000-8000-00805f9b34fb",
           "short_uuid": "0xFFE1",
-          "name": "Realtek DFU Info 0xFFE1",
+          "name": "Realtek Secondary Image Version Table",
           "properties": ["READ"],
           "descriptors": [],
-          "verification_status": "confirmed_live_inventory",
-          "value_read": false,
-          "safety_policy": "read_candidate_vetted"
+          "verification_status": "confirmed_live_read",
+          "value_read": true,
+          "observed_value": "(empty)",
+          "observed_bytes": 0,
+          "safety_policy": "read_only_safe"
         },
         {
           "uuid": "0000fff3-0000-1000-8000-00805f9b34fb",
           "short_uuid": "0xFFF3",
-          "name": "Realtek DFU Info 0xFFF3",
+          "name": "Realtek OTA Protocol Type",
           "properties": ["READ"],
           "descriptors": [],
-          "verification_status": "confirmed_live_inventory",
-          "value_read": false,
-          "safety_policy": "read_candidate_vetted"
+          "verification_status": "confirmed_live_read_and_decoded",
+          "value_read": true,
+          "observed_value": "14 00 (protocolType=0x0014)",
+          "observed_bytes": 2,
+          "safety_policy": "read_only_safe"
         },
         {
           "uuid": "0000fff4-0000-1000-8000-00805f9b34fb",
           "short_uuid": "0xFFF4",
-          "name": "Realtek DFU Info 0xFFF4",
+          "name": "Realtek Image Section Size Table",
           "properties": ["READ"],
           "descriptors": [],
-          "verification_status": "confirmed_live_inventory",
-          "value_read": false,
-          "safety_policy": "read_candidate_vetted"
+          "verification_status": "confirmed_live_read_and_decoded",
+          "value_read": true,
+          "observed_value": "09 [9x6B imageId+sizeBytes entries: 0x2791..0x279D]",
+          "observed_bytes": 55,
+          "safety_policy": "read_only_safe"
         },
         {
           "uuid": "0000fff5-0000-1000-8000-00805f9b34fb",
           "short_uuid": "0xFFF5",
-          "name": "Realtek DFU Info 0xFFF5",
+          "name": "Realtek Secondary Image Section Size Table",
           "properties": ["READ"],
           "descriptors": [],
-          "verification_status": "confirmed_live_inventory",
-          "value_read": false,
-          "safety_policy": "read_candidate_vetted"
+          "verification_status": "confirmed_live_read",
+          "value_read": true,
+          "observed_value": "(empty)",
+          "observed_bytes": 0,
+          "safety_policy": "read_only_safe"
         }
       ]
     },
@@ -385,12 +403,14 @@
         {
           "uuid": "0000fea1-0000-1000-8000-00805f9b34fb",
           "short_uuid": "0xFEA1",
-          "name": "Vendor 0xFEA1 (Hypothesized Step Data)",
+          "name": "Vendor 0xFEA1 (Hypothesized Step/Counter State)",
           "properties": ["READ", "NOTIFY"],
           "descriptors": ["0x2902"],
-          "verification_status": "confirmed_live_inventory",
-          "value_read": false,
-          "safety_policy": "read_candidate_do_not_subscribe"
+          "verification_status": "confirmed_live_read_opaque",
+          "value_read": true,
+          "observed_value": "07 00 00 00 00 00 00 00 00 00 (format unverified)",
+          "observed_bytes": 10,
+          "safety_policy": "read_only_do_not_subscribe"
         },
         {
           "uuid": "0000fec9-0000-1000-8000-00805f9b34fb",
@@ -419,9 +439,11 @@
           "name": "MoYoung Command/Data RX 0xFEE1",
           "properties": ["READ", "NOTIFY"],
           "descriptors": ["0x2902"],
-          "verification_status": "confirmed_live_inventory",
-          "value_read": false,
-          "safety_policy": "read_candidate_do_not_subscribe"
+          "verification_status": "confirmed_live_read_idle",
+          "value_read": true,
+          "observed_value": "00 00 00 00 00 00 00 00 00 (idle zero-filled buffer)",
+          "observed_bytes": 9,
+          "safety_policy": "read_only_do_not_subscribe"
         },
         {
           "uuid": "0000fee2-0000-1000-8000-00805f9b34fb",
@@ -466,12 +488,13 @@
         {
           "uuid": "0000fee4-0000-1000-8000-00805f9b34fb",
           "short_uuid": "0xFEE4",
-          "name": "Vendor Read 0xFEE4 (No Da Fit DEX Match)",
+          "name": "Vendor MAC Identifier 0xFEE4",
           "properties": ["READ"],
           "descriptors": [],
-          "verification_status": "confirmed_live_inventory",
+          "verification_status": "confirmed_mac_exposure_blocked_redacted",
           "value_read": false,
-          "safety_policy": "read_candidate_vetted"
+          "observed_bytes": 6,
+          "safety_policy": "pii_excluded_do_not_read_or_publish"
         }
       ]
     },

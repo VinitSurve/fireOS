@@ -2,23 +2,30 @@
 
 - **Target Device**: `FIREBOLTT 162` (`E5:4B:CC:30:84:85`) — faulty battery-drain unit
 - **Connection Status**: `CONNECTED` and `BONDED` (`mtu=247`, coexisting with Da Fit `appId=8` and nRF Connect `appId=9`/`10`)
-- **Authoritative Source**: `FireOSBle` `BluetoothGatt.services` discovery trace (`PID 19031`, `2026-12-26 20:35:47`, [full-gatt-inventory-run3.md](./evidence/full-gatt-inventory-run3.md)), corroborating earlier nRF Connect `CLIENT` screenshots.
+- **Authoritative Sources**:
+  - Inventory: `FireOSBle` `BluetoothGatt.services` discovery trace (`PID 19031`, `2026-12-26 20:35:47`, [full-gatt-inventory-run3.md](./evidence/full-gatt-inventory-run3.md))
+  - Proprietary READs: `FireOSBle` Phase 0.5 trace (`PID 23102`, `2026-12-26 20:46:17–20:46:22`, [proprietary-read-probe-run4.md](./evidence/proprietary-read-probe-run4.md))
 
 ---
 
 ## 1. Evidence Confidence Tiers
 
-1. **Services, Characteristic UUIDs, Properties & Descriptors Confirmed Live** (`PID 19031` `FireOSBle` trace):
+1. **Services, Characteristic UUIDs, Properties & Descriptors Confirmed Live** (`PID 19031` / `PID 23102` `FireOSBle` traces):
    - All **10** primary GATT services (`SVC[0]`–`SVC[9]`), all **42** characteristics, their exact property bitmasks, and CCCD (`0x2902`) descriptors.
-2. **Values Actually Read** (standard read-only characteristics, `status=0`):
-   - `0x2A19` Battery Level: **`71%`–`72%`** (`bytes=1`)
+2. **Values Actually Read** (`status=0` unless noted):
+   - `0x2A19` Battery Level: **`70%`–`72%`** (`bytes=1`)
    - `0x2A29` Manufacturer Name String: **`MOYOUNG-V2`** (`bytes=10`)
    - `0x2A28` Software Revision String: **`MOY-DXC3-2.0.4`** (`bytes=14`)
    - `0x2A38` Body Sensor Location: **`Other`** (`0`, `bytes=1`)
    - `0x2A24` Model Number, `0x2A27` Hardware Revision, `0x2A26` Firmware Revision: **Verified `0`-byte empty (`bytes=0`, `status=0`)**
-3. **Values Not Read (Privacy / Safety / Pending)**:
-   - Excluded PII/device IDs: `0x2A25` (Serial Number), `0x2A23` (System ID), `0xFFD2` (hypothesized Realtek OTA MAC), `0xFEC9` (hypothesized WeChat MAC).
-   - Pending safe read exploration: `0x1800` (`0x2A00`, `0x2A01`, `0x2A04`, `0x2AA6`), `0x1801` (`0x2B3A`), `0x180A` (`0x2A2A`, `0x2A50`), and vetted proprietary `READ` characteristics (see Section 5).
+   - `0xD0FF` Realtek X0014 DFU info: `0xFFF3` = `14 00` (`protocolType=0x0014`), `0xFFF1` = `13B` (`icType=0x0B/BB2`, `spec=1`, `flags=0x1D`, `tempBuf=345`, `mtu=247`), `0xFFE0` = `62B` (`10` images `0x2790..0x279D`), `0xFFF4` = `55B` (`9` flash partition sizes `8 KiB..1024 KiB`), `0xFFE1`/`0xFFF5` = `0B` empty, `0xFFD3`/`0xFFD4` = `status=10` (ATT `0x0A`, unsupported on `0x0014`).
+   - `0x01FF` `0xFF04`: `0B` empty (`status=0`).
+   - `0xFEE7` `0xFEA1`: `10B` (`07 00 00 00 00 00 00 00 00 00`; format unverified).
+   - `0xFEEA` `0xFEE1`: `9B` (`00 00 00 00 00 00 00 00 00`; idle zero buffer).
+   - `0xFEEA` `0xFEE4`: `6B` matched watch MAC -> **redacted pre-log and now permanently excluded**.
+3. **Values Never Read / Blocked (Privacy & Safety)**:
+   - Excluded PII/device IDs: `0x2A25` (Serial Number), `0x2A23` (System ID), `0xFFD2` (Realtek OTA MAC), `0xFEC9` (WeChat AirSync MAC), and `0xFEE4` (`FEEA` MAC-matching read).
+   - Pending safe read exploration: `0x1800` (`0x2A00`, `0x2A01`, `0x2A04`, `0x2AA6`), `0x1801` (`0x2B3A`), `0x180A` (`0x2A2A`, `0x2A50`).
 4. **Notifications Actually Received**:
    - **None** subscribed or decoded yet (all proprietary CCCDs remain untouched).
 
@@ -48,13 +55,13 @@
 | --- | --- | --- | --- | --- |
 | `0000ff02-0000-1000-8000-00805f9b34fb` | `WRITE` | — | `3` occurrences | Vendor write channel; **do not write** |
 | `0000ff03-0000-1000-8000-00805f9b34fb` | `NOTIFY` | `0x2902` | `2` occurrences | Vendor notify channel; keep unsubscribed |
-| `0000ff04-0000-1000-8000-00805f9b34fb` | `READ, WRITE` | — | `1` occurrence | Note: `READ, WRITE` (not notify); low-risk read candidate, never write |
+| `0000ff04-0000-1000-8000-00805f9b34fb` | `READ, WRITE` | — | `1` occurrence | Run 4: `status=0`, `0B` empty when idle; never write |
 
 ### `SVC[3]` — Battery Service (`0000180f-0000-1000-8000-00805f9b34fb`, SIG)
 
 | Characteristic | UUID | Properties | Descriptors | Observed Value |
 | --- | --- | --- | --- | --- |
-| Battery Level | `00002a19-0000-1000-8000-00805f9b34fb` | `READ, NOTIFY` | `0x2902` | **`71%`–`72%`** (`bytes=1`, `status=0`) |
+| Battery Level | `00002a19-0000-1000-8000-00805f9b34fb` | `READ, NOTIFY` | `0x2902` | **`70%`–`72%`** (`bytes=1`, `status=0`) |
 
 ### `SVC[4]` — Device Information (`0000180a-0000-1000-8000-00805f9b34fb`, SIG)
 
@@ -76,32 +83,32 @@
 | --- | --- | --- | --- |
 | `0000ffd1-0000-1000-8000-00805f9b34fb` | `WRITE_NO_RESPONSE` | `3` occurrences | OTA Control / Enter DFU — **HIGH RISK: NEVER WRITE** |
 | `0000ffd2-0000-1000-8000-00805f9b34fb` | `READ` | `2` occurrences | Hypothesized OTA Device BD_ADDR/MAC — **exclude from reading/publishing** |
-| `0000ffd3-0000-1000-8000-00805f9b34fb` | `READ` | `5` occurrences | Hypothesized Realtek OTA Patch Version — safe `READ`-only candidate |
-| `0000ffd4-0000-1000-8000-00805f9b34fb` | `READ` | `1` occurrence | Hypothesized Realtek OTA App Version — safe `READ`-only candidate |
-| `0000fff1-0000-1000-8000-00805f9b34fb` | `READ` | `3` occurrences | Hypothesized Realtek OTA Device Info — safe `READ`-only candidate |
-| `0000ffe0-0000-1000-8000-00805f9b34fb` | `READ` | `2` occurrences | Realtek DFU / vendor info read candidate (unread) |
-| `0000ffe1-0000-1000-8000-00805f9b34fb` | `READ` | `5` occurrences | Realtek DFU / vendor info read candidate (unread) |
-| `0000fff3-0000-1000-8000-00805f9b34fb` | `READ` | `3` occurrences | Realtek DFU bank/image read candidate (unread) |
-| `0000fff4-0000-1000-8000-00805f9b34fb` | `READ` | `3` occurrences | Realtek DFU bank/image read candidate (unread) |
-| `0000fff5-0000-1000-8000-00805f9b34fb` | `READ` | `4` occurrences | Realtek DFU bank/image read candidate (unread) |
+| `0000ffd3-0000-1000-8000-00805f9b34fb` | `READ` | `5` occurrences | Legacy Realtek Patch Version — Run 4: **`status=10`** (`ATT 0x0A` on `0x0014`); do not retry |
+| `0000ffd4-0000-1000-8000-00805f9b34fb` | `READ` | `1` occurrence | Legacy Realtek App Version — Run 4: **`status=10`** (`ATT 0x0A` on `0x0014`); do not retry |
+| `0000fff1-0000-1000-8000-00805f9b34fb` | `READ` | `3` occurrences | **Confirmed (`13B`)**: Realtek X0014 `DeviceInfo` (`ic=BB2/0x0B`, `spec=1`, `flags=0x1D`, `tempBuf=345`, `mtu=247`) |
+| `0000ffe0-0000-1000-8000-00805f9b34fb` | `READ` | `2` DEX hits (`p/a`) | **Confirmed (`62B`)**: Active Image Version Table (`bank=0x00`, `10` images `0x2790..0x279D`) |
+| `0000ffe1-0000-1000-8000-00805f9b34fb` | `READ` | `5` occurrences | **Confirmed (`0B`)**: secondary image-version bank empty |
+| `0000fff3-0000-1000-8000-00805f9b34fb` | `READ` | `3` occurrences | **Confirmed (`2B`)**: Realtek OTA Protocol Type = `0x0014` (`20`) |
+| `0000fff4-0000-1000-8000-00805f9b34fb` | `READ` | `3` DEX hits (`p/a`) | **Confirmed (`55B`)**: Image Section Size Table (`9` partitions `8 KiB..1024 KiB`) |
+| `0000fff5-0000-1000-8000-00805f9b34fb` | `READ` | `4` occurrences | **Confirmed (`0B`)**: secondary section-size bank empty |
 
 ### `SVC[6]` — Vendor Service `0xFEE7` (`0000fee7-0000-1000-8000-00805f9b34fb`, Vendor 16-bit)
 
 | UUID | Properties | Descriptors | Da Fit DEX Matches | Hypothesized Role & Safety |
 | --- | --- | --- | --- | --- |
-| `0000fea1-0000-1000-8000-00805f9b34fb` | `READ, NOTIFY` | `0x2902` | `2` occurrences | Hypothesized WeChat/Tencent Simple Sport step data (`READ` candidate; do not subscribe) |
+| `0000fea1-0000-1000-8000-00805f9b34fb` | `READ, NOTIFY` | `0x2902` | `0` DEX refs (`f5/b` uses `fee7`/`8`/`9`) | **Confirmed (`10B`)**: `07 00 00 00 00 00 00 00 00 00` (format unverified; do not subscribe) |
 | `0000fec9-0000-1000-8000-00805f9b34fb` | `READ` | — | `0` occurrences | Hypothesized WeChat AirSync MAC identifier — **exclude from reading/publishing** |
 
 ### `SVC[7]` — Vendor Service `0xFEEA` (`0000feea-0000-1000-8000-00805f9b34fb`, MoYoung / Da Fit)
 
 | UUID | Properties | Descriptors | Da Fit DEX Matches | Hypothesized Role & Safety |
 | --- | --- | --- | --- | --- |
-| `0000fee1-0000-1000-8000-00805f9b34fb` | `READ, NOTIFY` | `0x2902` | `4` occurrences | Primary MoYoung/Da Fit RX/Notify channel (`READ` candidate; do not subscribe yet) |
+| `0000fee1-0000-1000-8000-00805f9b34fb` | `READ, NOTIFY` | `0x2902` | `4` occurrences | **Confirmed (`9B`)**: idle `00 00 00 00 00 00 00 00 00`; do not subscribe yet |
 | `0000fee2-0000-1000-8000-00805f9b34fb` | `WRITE_NO_RESPONSE` | — | `3` occurrences | Primary MoYoung/Da Fit TX command pipe — **do not write** |
 | `0000fee3-0000-1000-8000-00805f9b34fb` | `NOTIFY` | `0x2902` | `4` occurrences | Secondary MoYoung/Da Fit sensor/health notify — keep unsubscribed |
 | `0000fee5-0000-1000-8000-00805f9b34fb` | `WRITE_NO_RESPONSE` | — | `4` occurrences | Bulk/watchface TX pipe — **do not write** |
 | `0000fee6-0000-1000-8000-00805f9b34fb` | `WRITE_NO_RESPONSE` | — | `3` occurrences | Auxiliary TX pipe — **do not write** |
-| `0000fee4-0000-1000-8000-00805f9b34fb` | `READ` | — | `0` occurrences | Unused/legacy `READ` characteristic (no DEX reference; unread) |
+| `0000fee4-0000-1000-8000-00805f9b34fb` | `READ` | — | `0` occurrences | **Excluded (`6B` MAC-matching in Run 4)** — redacted pre-log; do NOT read or publish |
 
 ### `SVC[8]` — Heart Rate (`0000180d-0000-1000-8000-00805f9b34fb`, SIG)
 
@@ -143,8 +150,10 @@
 ## 4. Proprietary Metadata Availability Assessment
 
 - **Confirmed unavailable in standard `0x180A`**: `Model Number` (`0x2A24`), `Hardware Revision` (`0x2A27`), and `Firmware Revision` (`0x2A26`) are verified `0`-byte empty responses (`bytes=0`, `status=0`). Only `Manufacturer Name` (`MOYOUNG-V2`) and `Software Revision` (`MOY-DXC3-2.0.4`) are populated.
-- **Proprietary `READ` characteristics**: None of the proprietary `READ` characteristics have been read yet, so **no live evidence** currently confirms model, hardware revision, firmware revision, device capabilities, or protocol version from proprietary services — they remain **unavailable / unverified** until read.
-- **Hypotheses for safe metadata candidates**: Realtek DFU documentation and Da Fit's `com.realsil.sdk.dfu` DEX references indicate `0xFFD3` (Patch Version), `0xFFD4` (App Version), and `0xFFF1` (Device Info) inside `0000d0ff-3c17-...` are the most likely read-only firmware/hardware metadata sources.
+- **Confirmed via Realtek `0xD0FF` (Run 4 + Da Fit `classes13.dex`)**:
+  - Protocol version (`0xFFF3`): **`0x0014`** (`20`)
+  - Hardware SoC family & capabilities (`0xFFF1`): **`icType=0x0B` (`BB2`)**, `specVersion=1`, `featureFlags=0x1D`, `otaTempBufferSize=345`, `mtu=247`.
+  - Firmware component image IDs (`0xFFE0`) and flash section sizes (`0xFFF4`): 10 image slots (`OTA Header`, `Secure Boot Loader`, `App` `1024 KiB`, `DSP System`, `DSP App`, `DSP Config`, `App Config`, `Ext Image 0`, `Sys Patch`, `Stack Patch`) with raw `uint32` version words (human model/hardware marketing strings remain absent).
 
 ---
 
@@ -154,7 +163,6 @@
    - `0x1800`: `0x2A00` (Device Name), `0x2A01` (Appearance), `0x2A04` (PPCP), `0x2AA6` (Central Address Resolution)
    - `0x1801`: `0x2B3A` (Server Supported Features)
    - `0x180A`: `0x2A2A` (Regulatory Cert List), `0x2A50` (PnP ID)
-2. **Vetted Realtek `0xD0FF` version/info `READ`-only inspection (exclude `0xFFD2` MAC & never touch `0xFFD1` write)**:
-   - `0xFFD3` (Patch Version), `0xFFD4` (App Version), `0xFFF1` (Device Info), followed by `0xFFE0`, `0xFFE1`, `0xFFF3`, `0xFFF4`, `0xFFF5` (purely `READ` property, decode raw hex byte length without assuming format).
-3. **Other proprietary `READ` candidates (exclude `0xFEC9` MAC)**:
-   - `0xFF04` (read-only), `0xFEA1` (read-only), `0xFEE1` / `0xFEE4` (read-only; note `0xFEE4` is absent from Da Fit DEX so likely empty/static).
+2. **Low-risk standard notification observation (only upon explicit user approval)**:
+   - `0x180F` (`0x2A19` Battery Level CCCD) and `0x180D` (`0x2A37` Heart Rate Measurement CCCD) remain natural passive telemetry candidates once approved.
+3. **Do NOT retry or re-read**: `0xFFD3`/`0xFFD4` (`status=10` on `0x0014`), empty `0x2A24`/`0x2A26`/`0x2A27`, or sensitive MAC/IDs (`0x2A25`, `0x2A23`, `0xFFD2`, `0xFEC9`, `0xFEE4`).
