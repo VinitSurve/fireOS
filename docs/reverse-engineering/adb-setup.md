@@ -42,22 +42,23 @@ Checked on `2026-12-26`:
    adb connect <IP>:<CONNECT_PORT>
    ```
 
-## 4. Verification Commands (Read-Only)
+## 4. Verification Commands (Read-Only) — Verified `2026-12-26`
 
-Once connected, verify with:
-
-```bash
-adb devices -l
-```
-
-Expected output format:
+Observed `adb devices -l` output (USB transport explicitly selected via `-s 124c3bf00603`; stale/secondary wireless `_adb-tls-connect._tcp` transport ignored):
 
 ```text
 List of devices attached
-<serial>               device usb:... product:... model:... device:... transport_id:...
+124c3bf00603           device usb:1310720X product:selene_in model:22011119TI device:selene transport_id:1
 ```
 
-- State must show `device` (not `unauthorized` or `offline`).
+Confirmed `adb -s 124c3bf00603 get-state`:
+
+```text
+device
+```
+
+- USB transport `124c3bf00603` (`transport_id:1`) is authorized and in state `device`.
+- All Stage A and Stage B commands use `adb -s 124c3bf00603` exclusively.
 
 ## 5. Next Stage
 
