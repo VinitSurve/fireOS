@@ -197,6 +197,9 @@ object GattParsers {
         val maxRaw = decodeUInt16LE(payload, 2) ?: return null
         val latency = decodeUInt16LE(payload, 4) ?: return null
         val timeoutRaw = decodeUInt16LE(payload, 6) ?: return null
+        if (minRaw == 0 && maxRaw == 0 && latency == 0 && timeoutRaw == 0) {
+            return "Unpopulated (all zeros)"
+        }
         val minStr = if (minRaw == 0xFFFF) "none" else "%.2fms".format(minRaw * 1.25)
         val maxStr = if (maxRaw == 0xFFFF) "none" else "%.2fms".format(maxRaw * 1.25)
         val timeoutStr = if (timeoutRaw == 0xFFFF) "none" else "${timeoutRaw * 10}ms"

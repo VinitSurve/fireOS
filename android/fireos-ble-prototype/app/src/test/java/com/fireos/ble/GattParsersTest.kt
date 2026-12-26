@@ -121,6 +121,10 @@ class GattParsersTest {
             "min=30.00ms, max=50.00ms, latency=0, timeout=5000ms",
             GattParsers.parsePreferredConnectionParams(ppcp),
         )
+        assertEquals(
+            "Unpopulated (all zeros)",
+            GattParsers.parsePreferredConnectionParams(ByteArray(8)),
+        )
         assertNull(GattParsers.parsePreferredConnectionParams(byteArrayOf(0x18, 0x00)))
 
         assertEquals("Supported (1)", GattParsers.parseCentralAddressResolution(byteArrayOf(1)))
