@@ -110,4 +110,28 @@ class GattParsersTest {
         assertEquals(1_048_576L, sizes.entries[1].sizeBytes)
         assertNull(GattParsers.parseRealtekImageSectionSizes(byteArrayOf(0x02, 0x91.toByte())))
     }
+
+    @Test
+    fun parsesStandardGapGattDisAndCccdPayloads() {
+        assertEquals("Smartwatch (0x00C2)", GattParsers.parseAppearance(byteArrayOf(0xC2.toByte(), 0x00)))
+        assertNull(GattParsers.parseAppearance(byteArrayOf(0x00)))
+
+        val ppcp = byteArrayOf(0x18, 0x00, 0x28, 0x00, 0x00, 0x00, 0xF4.toByte(), 0x01)
+        assertEquals(
+            "min=30.00ms, max=50.00ms, latency=0, timeout=5000ms",
+            GattParsers.parsePreferredConnectionParams(ppcp),
+        )
+        assertNull(GattParsers.parsePreferredConnectionParams(byteArrayOf(0x18, 0x00)))
+
+        assertEquals("Supported (1)", GattParsers.parseCentralAddressResolution(byteArrayOf(1)))
+        assertEquals("EATT (01)", GattParsers.parseServerSupportedFeatures(byteArrayOf(0x01)))
+
+        val pnp = byteArrayOf(0x01, 0x5D, 0x00, 0x62, 0x87.toByte(), 0x01, 0x00)
+        assertEquals("BT_SIG VID=0x005D PID=0x8762 ver=0x0001", GattParsers.parsePnpId(pnp))
+        assertNull(GattParsers.parsePnpId(byteArrayOf(0x01, 0x5D)))
+
+        assertEquals("Disabled (0x0000)", GattParsers.parseCccdState(byteArrayOf(0x00, 0x00)))
+        assertEquals("Notify Enabled (0x0001)", GattParsers.parseCccdState(byteArrayOf(0x01, 0x00)))
+        assertNull(GattParsers.parseCccdState(byteArrayOf()))
+    }
 }
