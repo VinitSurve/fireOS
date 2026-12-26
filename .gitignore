@@ -20,6 +20,8 @@
 *.log
 *.txt
 !requirements.txt
+!docs/reverse-engineering/evidence/*.txt
+!docs/reverse-engineering/evidence/*.log
 *.btsnoop
 btsnoop_hci*
 bugreport*
