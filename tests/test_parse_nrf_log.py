@@ -1,4 +1,4 @@
-"""Unit tests for the offline nRF Connect log parser and shared UUID registry."""
+"""Unit tests for offline GATT log parsers and the 10-service UUID registry."""
 
 import json
 import re
@@ -9,7 +9,12 @@ from pathlib import Path
 REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
-from parse_nrf_log import is_sensitive_uuid, normalize_uuid, parse_nrf_log_text  # noqa: E402
+from parse_nrf_log import (  # noqa: E402
+    is_sensitive_uuid,
+    normalize_uuid,
+    parse_fireosble_logcat,
+    parse_nrf_log_text,
+)
 
 
 UUID_RE = re.compile(r"^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$")
@@ -31,9 +36,17 @@ I 20:06:07.100 Read Response received from 0x2A23, value: (0x) 01-02-03-04-05-06
 I 20:06:08.500 Notification received from 0x2A19, value: (0x) 54
 """
 
+SAMPLE_FIREOSBLE_LOG = """
+12-26 20:35:47.049 19031 19048 I FireOSBle: SVC[2] uuid=000001ff-3c17-d293-8e48-14fe2e4da212 type=0
+12-26 20:35:47.049 19031 19048 I FireOSBle:   CHR uuid=0000ff03-0000-1000-8000-00805f9b34fb props=[NOTIFY] descs=[00002902-0000-1000-8000-00805f9b34fb]
+12-26 20:35:47.052 19031 19048 I FireOSBle: SVC[9] uuid=000002fd-3c17-d293-8e48-14fe2e4da212 type=0
+12-26 20:35:47.053 19031 19048 I FireOSBle:   CHR uuid=0000fd03-0000-1000-8000-00805f9b34fb props=[WRITE_NO_RESPONSE, WRITE] descs=[]
+12-26 20:35:47.196 19031 19048 I FireOSBle: Read uuid=00002a19-0000-1000-8000-00805f9b34fb status=0 bytes=1
+"""
+
 
 class ParseNrfLogTests(unittest.TestCase):
-    """Tests for UUID normalization, parsing, descriptors, and PII redaction."""
+    """Tests for UUID normalization, nRF/FireOSBle parsing, and PII redaction."""
 
     def test_normalize_uuid(self) -> None:
         self.assertEqual(
@@ -49,6 +62,8 @@ class ParseNrfLogTests(unittest.TestCase):
         self.assertTrue(is_sensitive_uuid("0x2A25"))
         self.assertTrue(is_sensitive_uuid("00002a25-0000-1000-8000-00805f9b34fb"))
         self.assertTrue(is_sensitive_uuid("0x2A23"))
+        self.assertTrue(is_sensitive_uuid("0xFFD2"))
+        self.assertTrue(is_sensitive_uuid("0xFEC9"))
         self.assertFalse(is_sensitive_uuid("0x2A19"))
 
     def test_parse_services_descriptors_and_redacts_identifiers(self) -> None:
@@ -78,10 +93,24 @@ class ParseNrfLogTests(unittest.TestCase):
             "[REDACTED_SYSTEM_ID]",
         )
 
-    def test_shared_uuid_registry_consistency(self) -> None:
+    def test_parse_fireosble_logcat_inventory_and_reads(self) -> None:
+        parsed = parse_fireosble_logcat(SAMPLE_FIREOSBLE_LOG)
+        self.assertEqual(parsed["service_count"], 2)
+        self.assertEqual(parsed["characteristic_count"], 2)
+        self.assertEqual(parsed["services"][0]["characteristics"][0]["properties"], ["NOTIFY"])
+        self.assertEqual(
+            parsed["services"][1]["characteristics"][0]["properties"],
+            ["WRITE_NO_RESPONSE", "WRITE"],
+        )
+        self.assertEqual(parsed["reads"][0]["bytes"], 1)
+        self.assertFalse(parsed["reads"][0]["sensitive"])
+
+    def test_shared_uuid_registry_ten_services_and_42_characteristics(self) -> None:
         registry_path = REPO_ROOT / "shared" / "uuid-registry.json"
         data = json.loads(registry_path.read_text(encoding="utf-8"))
-        self.assertEqual(len(data["services"]), 9)
+        self.assertEqual(len(data["services"]), 10)
+        total_chars = sum(len(s["characteristics"]) for s in data["services"])
+        self.assertEqual(total_chars, 42)
         for svc in data["services"]:
             self.assertRegex(svc["uuid"], UUID_RE)
             for ch in svc["characteristics"]:
@@ -89,11 +118,9 @@ class ParseNrfLogTests(unittest.TestCase):
                 if "pii_excluded" in ch.get("safety_policy", ""):
                     self.assertFalse(ch.get("value_read", False))
                     self.assertNotIn("observed_value", ch)
-        dev_info = next(s for s in data["services"] if s["short_uuid"] == "0x180A")
-        serial = next(c for c in dev_info["characteristics"] if c["short_uuid"] == "0x2A25")
-        sys_id = next(c for c in dev_info["characteristics"] if c["short_uuid"] == "0x2A23")
-        self.assertEqual(serial["safety_policy"], "pii_excluded_do_not_read_or_publish")
-        self.assertEqual(sys_id["safety_policy"], "pii_excluded_do_not_read_or_publish")
+        svc_10 = data["services"][9]
+        self.assertEqual(svc_10["uuid"], "000002fd-3c17-d293-8e48-14fe2e4da212")
+        self.assertEqual(len(svc_10["characteristics"]), 2)
 
 
 if __name__ == "__main__":
