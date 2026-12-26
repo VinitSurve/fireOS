@@ -59,6 +59,7 @@ class MainActivity : AppCompatActivity() {
             client.snapshot.collect { snap ->
                 statusView.text = buildString {
                     appendLine("State: ${snap.connectionState}")
+                    snap.lastError?.let { appendLine("Error: $it") }
                     appendLine("Battery: ${snap.batteryPercent?.let { "$it%" } ?: "--"}")
                     appendLine("Manufacturer: ${snap.manufacturerName ?: "--"}")
                     appendLine("Model: ${snap.modelNumber ?: "--"}")

@@ -1,6 +1,5 @@
 package com.fireos.ble
 
-import android.bluetooth.BluetoothGattCharacteristic
 import java.util.ArrayDeque
 import java.util.UUID
 
@@ -8,18 +7,20 @@ import java.util.UUID
  * Serializes read-only GATT characteristic requests because Android BluetoothGatt
  * supports only one active operation at a time.
  */
-class GattOperationQueue(
-    private val dispatchRead: (BluetoothGattCharacteristic) -> Boolean,
+class GattOperationQueue<T>(
+    private val serviceUuidOf: (T) -> UUID?,
+    private val charUuidOf: (T) -> UUID,
+    private val dispatchRead: (T) -> Boolean,
 ) {
-    private val pending = ArrayDeque<BluetoothGattCharacteristic>()
+    private val pending = ArrayDeque<T>()
     private var inFlightUuid: UUID? = null
 
     @Synchronized
-    fun enqueueRead(characteristic: BluetoothGattCharacteristic): Boolean {
-        if (!UuidAllowlist.isReadAllowed(characteristic.uuid)) {
+    fun enqueueRead(item: T): Boolean {
+        if (!UuidAllowlist.isReadAllowed(serviceUuidOf(item), charUuidOf(item))) {
             return false
         }
-        pending.addLast(characteristic)
+        pending.addLast(item)
         drainNextLocked()
         return true
     }
@@ -42,7 +43,7 @@ class GattOperationQueue(
         if (inFlightUuid != null) return
         while (pending.isNotEmpty()) {
             val next = pending.removeFirst()
-            inFlightUuid = next.uuid
+            inFlightUuid = charUuidOf(next)
             if (dispatchRead(next)) {
                 return
             }

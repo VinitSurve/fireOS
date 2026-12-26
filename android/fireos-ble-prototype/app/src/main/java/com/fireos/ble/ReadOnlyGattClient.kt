@@ -18,10 +18,12 @@ enum class WatchConnectionState {
     CONNECTING,
     DISCOVERING,
     READY,
+    ERROR,
 }
 
 data class WatchTelemetrySnapshot(
     val connectionState: WatchConnectionState = WatchConnectionState.DISCONNECTED,
+    val lastError: String? = null,
     val batteryPercent: Int? = null,
     val manufacturerName: String? = null,
     val modelNumber: String? = null,
@@ -39,51 +41,104 @@ class ReadOnlyGattClient(private val context: Context) {
     private val _snapshot = MutableStateFlow(WatchTelemetrySnapshot())
     val snapshot: StateFlow<WatchTelemetrySnapshot> = _snapshot.asStateFlow()
 
+    private val lock = Any()
+
+    @Volatile
     private var gatt: BluetoothGatt? = null
-    private var queue: GattOperationQueue? = null
+
+    @Volatile
+    private var queue: GattOperationQueue<BluetoothGattCharacteristic>? = null
 
     @SuppressLint("MissingPermission")
     fun connect(device: BluetoothDevice) {
-        disconnect()
-        _snapshot.value = WatchTelemetrySnapshot(connectionState = WatchConnectionState.CONNECTING)
-        gatt = device.connectGatt(context, false, gattCallback, BluetoothDevice.TRANSPORT_LE)
+        synchronized(lock) {
+            closeGattLocked()
+            _snapshot.value = WatchTelemetrySnapshot(connectionState = WatchConnectionState.CONNECTING)
+            gatt = device.connectGatt(context, false, gattCallback, BluetoothDevice.TRANSPORT_LE)
+        }
     }
 
     @SuppressLint("MissingPermission")
     fun disconnect() {
+        synchronized(lock) {
+            closeGattLocked()
+            _snapshot.value = _snapshot.value.copy(connectionState = WatchConnectionState.DISCONNECTED)
+        }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun closeGattLocked() {
         queue?.clear()
         queue = null
-        gatt?.disconnect()
-        gatt?.close()
+        val current = gatt
         gatt = null
-        _snapshot.value = _snapshot.value.copy(connectionState = WatchConnectionState.DISCONNECTED)
+        current?.disconnect()
+        current?.close()
     }
 
     private val gattCallback = object : BluetoothGattCallback() {
         @SuppressLint("MissingPermission")
         override fun onConnectionStateChange(client: BluetoothGatt, status: Int, newState: Int) {
-            if (newState == BluetoothProfile.STATE_CONNECTED && status == BluetoothGatt.GATT_SUCCESS) {
-                _snapshot.value = _snapshot.value.copy(connectionState = WatchConnectionState.DISCOVERING)
-                client.discoverServices()
-            } else if (newState == BluetoothProfile.STATE_DISCONNECTED) {
-                queue?.clear()
+            if (gatt !== client) {
                 client.close()
-                if (gatt === client) gatt = null
-                _snapshot.value = _snapshot.value.copy(connectionState = WatchConnectionState.DISCONNECTED)
+                return
+            }
+            if (newState == BluetoothProfile.STATE_CONNECTED && status == BluetoothGatt.GATT_SUCCESS) {
+                _snapshot.value = _snapshot.value.copy(
+                    connectionState = WatchConnectionState.DISCOVERING,
+                    lastError = null,
+                )
+                if (!client.discoverServices()) {
+                    synchronized(lock) { closeGattLocked() }
+                    _snapshot.value = _snapshot.value.copy(
+                        connectionState = WatchConnectionState.ERROR,
+                        lastError = "discoverServices() returned false",
+                    )
+                }
+            } else if (newState == BluetoothProfile.STATE_DISCONNECTED || status != BluetoothGatt.GATT_SUCCESS) {
+                synchronized(lock) {
+                    if (gatt === client) {
+                        queue?.clear()
+                        queue = null
+                        gatt = null
+                    }
+                    client.close()
+                }
+                _snapshot.value = _snapshot.value.copy(
+                    connectionState = if (status == BluetoothGatt.GATT_SUCCESS) {
+                        WatchConnectionState.DISCONNECTED
+                    } else {
+                        WatchConnectionState.ERROR
+                    },
+                    lastError = if (status == BluetoothGatt.GATT_SUCCESS) null else "GATT status=$status",
+                )
             }
         }
 
         @SuppressLint("MissingPermission")
         override fun onServicesDiscovered(client: BluetoothGatt, status: Int) {
-            if (status != BluetoothGatt.GATT_SUCCESS) return
-            val opQueue = GattOperationQueue { characteristic -> client.readCharacteristic(characteristic) }
+            if (gatt !== client) return
+            if (status != BluetoothGatt.GATT_SUCCESS) {
+                synchronized(lock) { closeGattLocked() }
+                _snapshot.value = _snapshot.value.copy(
+                    connectionState = WatchConnectionState.ERROR,
+                    lastError = "onServicesDiscovered status=$status",
+                )
+                return
+            }
+
+            val opQueue = GattOperationQueue<BluetoothGattCharacteristic>(
+                serviceUuidOf = { ch -> ch.service?.uuid },
+                charUuidOf = { ch -> ch.uuid },
+                dispatchRead = { characteristic -> client.readCharacteristic(characteristic) },
+            )
             queue = opQueue
             _snapshot.value = _snapshot.value.copy(connectionState = WatchConnectionState.READY)
 
-            val allowedChars = client.services
-                .flatMap { it.characteristics }
-                .filter { UuidAllowlist.isReadAllowed(it.uuid) }
-            allowedChars.forEach { opQueue.enqueueRead(it) }
+            client.services
+                .flatMap { service -> service.characteristics }
+                .filter { ch -> UuidAllowlist.isReadAllowed(ch.service?.uuid, ch.uuid) }
+                .forEach { opQueue.enqueueRead(it) }
         }
 
         @Deprecated("Required for API < 33")
