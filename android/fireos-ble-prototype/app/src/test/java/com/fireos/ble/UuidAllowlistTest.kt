@@ -20,6 +20,8 @@ class UuidAllowlistTest {
 
         assertTrue(UuidAllowlist.isDescriptorReadAllowed(UuidAllowlist.BATTERY_SERVICE, UuidAllowlist.BATTERY_LEVEL, UuidAllowlist.CCCD_DESCRIPTOR))
         assertTrue(UuidAllowlist.isDescriptorReadAllowed(UuidAllowlist.HEART_RATE_SERVICE, UuidAllowlist.HEART_RATE_MEASUREMENT, UuidAllowlist.CCCD_DESCRIPTOR))
+        assertTrue(UuidAllowlist.isLocalNotifyAllowed(UuidAllowlist.BATTERY_SERVICE, UuidAllowlist.BATTERY_LEVEL))
+        assertTrue(UuidAllowlist.isLocalNotifyAllowed(UuidAllowlist.HEART_RATE_SERVICE, UuidAllowlist.HEART_RATE_MEASUREMENT))
 
         assertTrue(UuidAllowlist.isReadAllowed(UuidAllowlist.D0FF_SERVICE, UuidAllowlist.FFD3_PATCH_VERSION))
         assertTrue(UuidAllowlist.isReadAllowed(UuidAllowlist.D0FF_SERVICE, UuidAllowlist.FFD4_APP_VERSION))
@@ -49,5 +51,7 @@ class UuidAllowlistTest {
         assertFalse(UuidAllowlist.isReadAllowed(null, UuidAllowlist.BATTERY_LEVEL))
         assertFalse(UuidAllowlist.isDescriptorReadAllowed(UuidAllowlist.FEEA_SERVICE, UuidAllowlist.FEE1_VENDOR_READ, UuidAllowlist.CCCD_DESCRIPTOR))
         assertFalse(UuidAllowlist.isDescriptorReadAllowed(UuidAllowlist.GENERIC_ATTRIBUTE_SERVICE, UuidAllowlist.SERVER_SUPPORTED_FEATURES, UuidAllowlist.CCCD_DESCRIPTOR))
+        assertFalse(UuidAllowlist.isLocalNotifyAllowed(UuidAllowlist.FEEA_SERVICE, UuidAllowlist.FEE1_VENDOR_READ))
+        assertFalse(UuidAllowlist.isLocalNotifyAllowed(UuidAllowlist.REALTEK_02FD_SERVICE_BLOCKED, UuidAllowlist.FD03_WRITE_BLOCKED))
     }
 }

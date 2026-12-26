@@ -138,4 +138,31 @@ class GattParsersTest {
         assertEquals("Notify Enabled (0x0001)", GattParsers.parseCccdState(byteArrayOf(0x01, 0x00)))
         assertNull(GattParsers.parseCccdState(byteArrayOf()))
     }
+
+    @Test
+    fun parsesHeartRateMeasurement8Bit16BitAndBounds() {
+        // 8-bit BPM = 74, sensor contact supported & detected (flags = 0x06)
+        val hr8 = GattParsers.parseHeartRateMeasurement(byteArrayOf(0x06, 74))!!
+        assertEquals(74, hr8.bpm)
+        assertFalse(hr8.is16Bit)
+        assertEquals("detected", hr8.sensorContact)
+        assertNull(hr8.energyExpendedKj)
+        assertTrue(hr8.rrIntervalsRaw.isEmpty())
+
+        // 16-bit BPM = 260 (0x04, 0x01), energy = 50 kJ (0x32, 0x00), 1 RR = 800 (0x20, 0x03) -> flags = 0x19
+        val hr16 = GattParsers.parseHeartRateMeasurement(
+            byteArrayOf(0x19, 0x04, 0x01, 0x32, 0x00, 0x20, 0x03),
+        )!!
+        assertEquals(260, hr16.bpm)
+        assertTrue(hr16.is16Bit)
+        assertEquals("not_supported", hr16.sensorContact)
+        assertEquals(50, hr16.energyExpendedKj)
+        assertEquals(listOf(800), hr16.rrIntervalsRaw)
+
+        // Bounds checks on truncated buffers
+        assertNull(GattParsers.parseHeartRateMeasurement(byteArrayOf(0x00)))
+        assertNull(GattParsers.parseHeartRateMeasurement(byteArrayOf(0x01, 0x48)))
+        assertNull(GattParsers.parseHeartRateMeasurement(byteArrayOf(0x08, 0x48, 0x01)))
+        assertNull(GattParsers.parseHeartRateMeasurement(byteArrayOf(0x10, 0x48, 0x01)))
+    }
 }
