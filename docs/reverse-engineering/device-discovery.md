@@ -122,12 +122,12 @@ Static string inspection of the installed Da Fit `base.apk` (`com.crrepa.ble` / 
 
 ---
 
-## Stage C Summary (In Progress — Read-Only Characteristic Discovery)
+## Stage C Summary (Complete Inventory & Standard Reads Verified)
 
-- **Simultaneous GATT Connection**: Verified `no.nordicsemi.android.mcp` (nRF Connect v4.29.1) connected via the Android `BONDED` route to `E5:4B:CC:30:84:85` (`mtu=247`) while `com.crrepa.band.dafit` remained connected (`bleAppName = com.crrepa.band.dafit#no.nordicsemi.android.mcp#`).
-- **UI Automation Constraint**: Verified `adb shell input tap` is blocked on this MIUI 14 `user/release-keys` build (`SecurityException: ... INJECT_EVENTS`); service expansion and read-only actions are performed on-device and captured via `uiautomator dump`, screenshots, and nRF Connect exports.
-- **Confirmed Standard Service Characteristics & First Live Read Results (`com.fireos.ble.prototype` on `2026-12-26 20:20:24`)**:
-  - `0x180F` Battery Service: `0x2A19` (`READ`, `NOTIFY`, CCCD `0x2902`) → **`72%`** (`status=0`)
-  - `0x180D` Heart Rate: `0x2A37` (`NOTIFY`, CCCD `0x2902`), `0x2A38` (`READ` → **`Other`**, `status=0`), `0x2A39` (`WRITE` — untouched)
-  - `0x180A` Device Information: `0x2A29` (`MOYOUNG-V2`), `0x2A28` (`MOY-DXC3-2.0.4`), `0x2A24`/`0x2A27`/`0x2A26` (returned empty/NUL payloads, `status=0`); `0x2A25` Serial Number & `0x2A23` System ID excluded from reading/publishing; `0x2A2A`/`0x2A50` unread.
-- **Next**: Expand the remaining 6 services (`0x1801`, `0x1800`, `000001ff-3c17-...`, `0000d0ff-3c17-...`, `0xFEE7`, `0xFEEA`) in nRF Connect, export the session log, and complete interactive Disconnect/Reconnect stability checks.
+- **Simultaneous GATT Connection**: Verified `no.nordicsemi.android.mcp` (nRF Connect v4.29.1) and `com.fireos.ble.prototype` (`appId=11`) connected via the Android `BONDED` route to `E5:4B:CC:30:84:85` (`mtu=247`) while `com.crrepa.band.dafit` (`appId=8`) remained connected (`4` concurrent GATT clients).
+- **Authoritative 10-Service × 42-Characteristic Inventory (`PID 19031`)**: Captured via `FireOSBle`, revealing the 10th service `000002fd-3c17-d293-8e48-14fe2e4da212` (`0xFD03`, `0xFD04`) alongside `0x1801`, `0x1800`, `000001ff-3c17-...`, `0x180F`, `0x180A`, `0000d0ff-3c17-...`, `0xFEE7`, `0xFEEA`, and `0x180D`. See [ble-services.md](./ble-services.md) and [full-gatt-inventory-run3.md](./evidence/full-gatt-inventory-run3.md).
+- **Confirmed Standard Read Results**:
+  - `0x180F` Battery Service: `0x2A19` → **`71%`–`72%`** (`bytes=1`, `status=0`)
+  - `0x180D` Heart Rate: `0x2A38` → **`Other`** (`0`, `bytes=1`, `status=0`); `0x2A37` (`NOTIFY` unsubscribed); `0x2A39` (`WRITE` untouched)
+  - `0x180A` Device Information: `0x2A29` (`MOYOUNG-V2`), `0x2A28` (`MOY-DXC3-2.0.4`), `0x2A24`/`0x2A27`/`0x2A26` (`0`-byte empty payloads, `status=0`); `0x2A25` Serial Number & `0x2A23` System ID excluded; `0x2A2A`/`0x2A50` unread.
+- **Next**: Complete safe read-only inspection of remaining SIG `READ` characteristics (`0x1800`, `0x1801`, `0x2A2A`, `0x2A50`) and vetted non-PII Realtek `0xD0FF` version reads (`0xFFD3`, `0xFFD4`, `0xFFF1`, etc.) without writes or CCCD changes.

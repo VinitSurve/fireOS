@@ -1,123 +1,160 @@
-# Fire-Boltt 162 BLE Services & GATT Profile
+# Fire-Boltt 162 BLE Services & GATT Profile (Authoritative 10-Service Inventory)
 
 - **Target Device**: `FIREBOLTT 162` (`E5:4B:CC:30:84:85`) — faulty battery-drain unit
-- **Connection Status**: `CONNECTED` and `BONDED` (simultaneous GATT client connection via nRF Connect v4.29.1 alongside active Da Fit `com.crrepa.band.dafit` connection; `mtu=247`)
-- **View Scope**: **nRF Connect `CLIENT` tab only** (the `SERVER` tab displays the Android phone's own local GATT server and is excluded).
-- **Evidence Status**:
-  - **10 primary GATT services** confirmed in Android `BluetoothGatt` (`FireOSBle: Services discovered=10`), of which **9** UUIDs are visually identified via nRF Connect screenshots/UI dumps and **1** additional service remains to be scrolled/exported in nRF Connect.
-  - Expanded characteristics for `0x180F`, `0x180D`, and `0x180A` are **visually confirmed** via nRF Connect screenshots and corroborated by live `uiautomator` UI hierarchy dumps (`0x180A`) and `BluetoothGatt` `logcat`.
-  - **7 allowlisted standard characteristic reads** were executed and verified with per-UUID `FireOSBle` telemetry (`status=0` for all 7 reads in Run 1 & Run 2; see [live-ble-validation-run1.md](./evidence/live-ble-validation-run1.md) and [live-ble-validation-run2.md](./evidence/live-ble-validation-run2.md)).
-  - **No actual notification payloads have been captured yet.**
-  - Machine-readable nRF Connect log export is still pending for final UUID/property verification across the remaining unexpanded services (including the 10th service).
+- **Connection Status**: `CONNECTED` and `BONDED` (`mtu=247`, coexisting with Da Fit `appId=8` and nRF Connect `appId=9`/`10`)
+- **Authoritative Source**: `FireOSBle` `BluetoothGatt.services` discovery trace (`PID 19031`, `2026-12-26 20:35:47`, [full-gatt-inventory-run3.md](./evidence/full-gatt-inventory-run3.md)), corroborating earlier nRF Connect `CLIENT` screenshots.
 
 ---
 
 ## 1. Evidence Confidence Tiers
 
-1. **UUID & Properties Confirmed Visually** (nRF Connect `CLIENT` screenshots + live `uiautomator` dump):
-   - All 9 primary service UUIDs.
-   - Full characteristic lists and properties for `0x180F` (Battery Service), `0x180D` (Heart Rate), and `0x180A` (Device Information).
-2. **Values Actually Read** (`com.fireos.ble.prototype` live GATT reads, `status=0` on `2026-12-26 20:20:24`–`20:20:26`):
-   - `0x2A19` Battery Level: **`72%`**
-   - `0x2A29` Manufacturer Name String: **`MOYOUNG-V2`**
-   - `0x2A28` Software Revision String: **`MOY-DXC3-2.0.4`**
-   - `0x2A38` Body Sensor Location: **`Other`** (raw enum `0`)
-   - `0x2A24` Model Number String, `0x2A27` Hardware Revision String, `0x2A26` Firmware Revision String: **Read succeeded (`status=0`), watch returned empty/NUL-only string (`""`)**
-3. **Notifications Actually Received**:
-   - **None** captured yet. Note: `BluetoothGatt` `logcat` showed nRF Connect calling `setCharacteristicNotification(..., enable: true)` on 8 notify/indicate UUIDs during initial discovery (and `BluetoothLeBasicConnection.onCharacteristicChanged` at `20:00:00.063`), which has not yet been exported or parsed into payloads.
-4. **Capabilities Inferred / Cross-Referenced, Not Yet Verified on Live Watch**:
-   - Internal characteristics of `0x1800`, `0x1801`, `000001ff-3c17-d293-8e48-14fe2e4da212`, `0000d0ff-3c17-d293-8e48-14fe2e4da212`, `0xFEE7`, and `0xFEEA` (currently collapsed in UI; only partial clues from `logcat` and Da Fit DEX).
+1. **Services, Characteristic UUIDs, Properties & Descriptors Confirmed Live** (`PID 19031` `FireOSBle` trace):
+   - All **10** primary GATT services (`SVC[0]`–`SVC[9]`), all **42** characteristics, their exact property bitmasks, and CCCD (`0x2902`) descriptors.
+2. **Values Actually Read** (standard read-only characteristics, `status=0`):
+   - `0x2A19` Battery Level: **`71%`–`72%`** (`bytes=1`)
+   - `0x2A29` Manufacturer Name String: **`MOYOUNG-V2`** (`bytes=10`)
+   - `0x2A28` Software Revision String: **`MOY-DXC3-2.0.4`** (`bytes=14`)
+   - `0x2A38` Body Sensor Location: **`Other`** (`0`, `bytes=1`)
+   - `0x2A24` Model Number, `0x2A27` Hardware Revision, `0x2A26` Firmware Revision: **Verified `0`-byte empty (`bytes=0`, `status=0`)**
+3. **Values Not Read (Privacy / Safety / Pending)**:
+   - Excluded PII/device IDs: `0x2A25` (Serial Number), `0x2A23` (System ID), `0xFFD2` (hypothesized Realtek OTA MAC), `0xFEC9` (hypothesized WeChat MAC).
+   - Pending safe read exploration: `0x1800` (`0x2A00`, `0x2A01`, `0x2A04`, `0x2AA6`), `0x1801` (`0x2B3A`), `0x180A` (`0x2A2A`, `0x2A50`), and vetted proprietary `READ` characteristics (see Section 5).
+4. **Notifications Actually Received**:
+   - **None** subscribed or decoded yet (all proprietary CCCDs remain untouched).
 
 ---
 
-## 2. Primary GATT Services (`CLIENT` View)
+## 2. Complete 10-Service × 42-Characteristic GATT Inventory
 
-| # | Service UUID | Display Name | Classification | Expansion / Verification Status |
+### `SVC[0]` — Generic Attribute (`00001801-0000-1000-8000-00805f9b34fb`, SIG)
+
+| Characteristic | UUID | Properties | Descriptors | Status / Notes |
 | --- | --- | --- | --- | --- |
-| 1 | `0x1801` (`00001801-0000-1000-8000-00805f9b34fb`) | Generic Attribute | Standard Bluetooth SIG | Collapsed in UI; Service Changed `0x2A05` seen in `logcat` |
-| 2 | `0x1800` (`00001800-0000-1000-8000-00805f9b34fb`) | Generic Access | Standard Bluetooth SIG | Collapsed in UI |
-| 3 | `000001ff-3c17-d293-8e48-14fe2e4da212` | Unknown Service | Proprietary 128-bit Vendor | Collapsed in UI |
-| 4 | `0x180F` (`0000180f-0000-1000-8000-00805f9b34fb`) | Battery Service | Standard Bluetooth SIG | **Expanded & confirmed visually** (screenshot) |
-| 5 | `0x180A` (`0000180a-0000-1000-8000-00805f9b34fb`) | Device Information | Standard Bluetooth SIG | **Expanded & confirmed visually** (screenshot + `uiautomator`) |
-| 6 | `0000d0ff-3c17-d293-8e48-14fe2e4da212` | Unknown Service | Proprietary 128-bit Vendor | Collapsed in UI; exact 8-hex prefix `0000d0ff` corroborated by `uiautomator` dump & Da Fit DEX (verify in export) |
-| 7 | `0xFEE7` | Unknown Service | 16-bit Vendor / Assigned | Collapsed in UI; `fea1` / `fee7` present in Da Fit DEX |
-| 8 | `0xFEEA` | Unknown Service | 16-bit Vendor / Assigned | Collapsed in UI; `feea` / `fee1` / `fee2` / `fee3` present in Da Fit DEX |
-| 9 | `0x180D` (`0000180d-0000-1000-8000-00805f9b34fb`) | Heart Rate | Standard Bluetooth SIG | **Expanded & confirmed visually** (screenshot) |
+| Service Changed | `00002a05-0000-1000-8000-00805f9b34fb` | `INDICATE` | `0x2902` | Standard SIG; do not modify |
+| Server Supported Features | `00002b3a-0000-1000-8000-00805f9b34fb` | `READ` | — | Standard SIG; safe to read |
 
-*(Android `BluetoothGatt` reports `Services discovered=10`, so **1 additional service** remains below/outside the initial 9-service viewport; scroll check and exported nRF Connect log are required to identify it.)*
+### `SVC[1]` — Generic Access (`00001800-0000-1000-8000-00805f9b34fb`, SIG)
 
----
+| Characteristic | UUID | Properties | Descriptors | Status / Notes |
+| --- | --- | --- | --- | --- |
+| Device Name | `00002a00-0000-1000-8000-00805f9b34fb` | `READ` | — | Standard SIG; safe to read |
+| Appearance | `00002a01-0000-1000-8000-00805f9b34fb` | `READ` | — | Standard SIG; safe to read |
+| Peripheral Preferred Connection Parameters | `00002a04-0000-1000-8000-00805f9b34fb` | `READ` | — | Standard SIG; safe to read |
+| Central Address Resolution | `00002aa6-0000-1000-8000-00805f9b34fb` | `READ` | — | Standard SIG; safe to read |
 
-## 3. Confirmed Characteristics (Visually Verified in `CLIENT` View)
+### `SVC[2]` — Realtek Vendor Channel (`000001ff-3c17-d293-8e48-14fe2e4da212`, Proprietary)
 
-### Battery Service — `0x180F`
+| UUID | Properties | Descriptors | Da Fit DEX Matches | Role / Risk Assessment |
+| --- | --- | --- | --- | --- |
+| `0000ff02-0000-1000-8000-00805f9b34fb` | `WRITE` | — | `3` occurrences | Vendor write channel; **do not write** |
+| `0000ff03-0000-1000-8000-00805f9b34fb` | `NOTIFY` | `0x2902` | `2` occurrences | Vendor notify channel; keep unsubscribed |
+| `0000ff04-0000-1000-8000-00805f9b34fb` | `READ, WRITE` | — | `1` occurrence | Note: `READ, WRITE` (not notify); low-risk read candidate, never write |
+
+### `SVC[3]` — Battery Service (`0000180f-0000-1000-8000-00805f9b34fb`, SIG)
 
 | Characteristic | UUID | Properties | Descriptors | Observed Value |
 | --- | --- | --- | --- | --- |
-| Battery Level | `0x2A19` | `READ`, `NOTIFY` | CCCD `0x2902` | **`72%`** (`status=0`) |
+| Battery Level | `00002a19-0000-1000-8000-00805f9b34fb` | `READ, NOTIFY` | `0x2902` | **`71%`–`72%`** (`bytes=1`, `status=0`) |
 
-### Heart Rate Service — `0x180D`
+### `SVC[4]` — Device Information (`0000180a-0000-1000-8000-00805f9b34fb`, SIG)
 
-| Characteristic | UUID | Properties | Descriptors | Observed Value / Safety |
-| --- | --- | --- | --- | --- |
-| Heart Rate Measurement | `0x2A37` | `NOTIFY` | CCCD `0x2902` | No notifications captured yet |
-| Body Sensor Location | `0x2A38` | `READ` | — | **`Other`** (`0`, `status=0`) |
-| Heart Rate Control Point | `0x2A39` | `WRITE` | — | **Do NOT write** |
-
-### Device Information Service — `0x180A`
-
-| Characteristic | UUID | Properties | Observed Value / Safety |
+| Characteristic | UUID | Properties | Observed Value / Policy |
 | --- | --- | --- | --- |
-| Manufacturer Name String | `0x2A29` | `READ` | **`MOYOUNG-V2`** (`status=0`) |
-| Model Number String | `0x2A24` | `READ` | Empty/NUL payload (`""`, `status=0`) |
-| Serial Number String | `0x2A25` | `READ` | **Excluded — do NOT read or publish** |
-| Hardware Revision String | `0x2A27` | `READ` | Empty/NUL payload (`""`, `status=0`) |
-| Firmware Revision String | `0x2A26` | `READ` | Empty/NUL payload (`""`, `status=0`) |
-| Software Revision String | `0x2A28` | `READ` | **`MOY-DXC3-2.0.4`** (`status=0`) |
-| System ID | `0x2A23` | `READ` | **Excluded — do NOT read or publish** |
-| IEEE 11073-20601 Regulatory Certification Data List | `0x2A2A` | `READ` | Not read |
-| PnP ID | `0x2A50` | `READ` *(visually in screenshot; full title & UUID confirmed in `uiautomator`, verify full details in export)* | Not read |
+| Manufacturer Name String | `00002a29-0000-1000-8000-00805f9b34fb` | `READ` | **`MOYOUNG-V2`** (`bytes=10`, `status=0`) |
+| Model Number String | `00002a24-0000-1000-8000-00805f9b34fb` | `READ` | Empty (`bytes=0`, `status=0`; not retried) |
+| Serial Number String | `00002a25-0000-1000-8000-00805f9b34fb` | `READ` | **Excluded — do NOT read or publish** |
+| Hardware Revision String | `00002a27-0000-1000-8000-00805f9b34fb` | `READ` | Empty (`bytes=0`, `status=0`; not retried) |
+| Firmware Revision String | `00002a26-0000-1000-8000-00805f9b34fb` | `READ` | Empty (`bytes=0`, `status=0`; not retried) |
+| Software Revision String | `00002a28-0000-1000-8000-00805f9b34fb` | `READ` | **`MOY-DXC3-2.0.4`** (`bytes=14`, `status=0`) |
+| System ID | `00002a23-0000-1000-8000-00805f9b34fb` | `READ` | **Excluded — do NOT read or publish** |
+| IEEE 11073-20601 Regulatory Cert. | `00002a2a-0000-1000-8000-00805f9b34fb` | `READ` | Unread (safe optional read) |
+| PnP ID | `00002a50-0000-1000-8000-00805f9b34fb` | `READ` | Unread (safe optional read) |
+
+### `SVC[5]` — Realtek OTA / DFU & Image Info (`0000d0ff-3c17-d293-8e48-14fe2e4da212`, Proprietary)
+
+| UUID | Properties | Da Fit DEX Matches | Hypothesized Role (Realtek DFU SDK) & Safety |
+| --- | --- | --- | --- |
+| `0000ffd1-0000-1000-8000-00805f9b34fb` | `WRITE_NO_RESPONSE` | `3` occurrences | OTA Control / Enter DFU — **HIGH RISK: NEVER WRITE** |
+| `0000ffd2-0000-1000-8000-00805f9b34fb` | `READ` | `2` occurrences | Hypothesized OTA Device BD_ADDR/MAC — **exclude from reading/publishing** |
+| `0000ffd3-0000-1000-8000-00805f9b34fb` | `READ` | `5` occurrences | Hypothesized Realtek OTA Patch Version — safe `READ`-only candidate |
+| `0000ffd4-0000-1000-8000-00805f9b34fb` | `READ` | `1` occurrence | Hypothesized Realtek OTA App Version — safe `READ`-only candidate |
+| `0000fff1-0000-1000-8000-00805f9b34fb` | `READ` | `3` occurrences | Hypothesized Realtek OTA Device Info — safe `READ`-only candidate |
+| `0000ffe0-0000-1000-8000-00805f9b34fb` | `READ` | `2` occurrences | Realtek DFU / vendor info read candidate (unread) |
+| `0000ffe1-0000-1000-8000-00805f9b34fb` | `READ` | `5` occurrences | Realtek DFU / vendor info read candidate (unread) |
+| `0000fff3-0000-1000-8000-00805f9b34fb` | `READ` | `3` occurrences | Realtek DFU bank/image read candidate (unread) |
+| `0000fff4-0000-1000-8000-00805f9b34fb` | `READ` | `3` occurrences | Realtek DFU bank/image read candidate (unread) |
+| `0000fff5-0000-1000-8000-00805f9b34fb` | `READ` | `4` occurrences | Realtek DFU bank/image read candidate (unread) |
+
+### `SVC[6]` — Vendor Service `0xFEE7` (`0000fee7-0000-1000-8000-00805f9b34fb`, Vendor 16-bit)
+
+| UUID | Properties | Descriptors | Da Fit DEX Matches | Hypothesized Role & Safety |
+| --- | --- | --- | --- | --- |
+| `0000fea1-0000-1000-8000-00805f9b34fb` | `READ, NOTIFY` | `0x2902` | `2` occurrences | Hypothesized WeChat/Tencent Simple Sport step data (`READ` candidate; do not subscribe) |
+| `0000fec9-0000-1000-8000-00805f9b34fb` | `READ` | — | `0` occurrences | Hypothesized WeChat AirSync MAC identifier — **exclude from reading/publishing** |
+
+### `SVC[7]` — Vendor Service `0xFEEA` (`0000feea-0000-1000-8000-00805f9b34fb`, MoYoung / Da Fit)
+
+| UUID | Properties | Descriptors | Da Fit DEX Matches | Hypothesized Role & Safety |
+| --- | --- | --- | --- | --- |
+| `0000fee1-0000-1000-8000-00805f9b34fb` | `READ, NOTIFY` | `0x2902` | `4` occurrences | Primary MoYoung/Da Fit RX/Notify channel (`READ` candidate; do not subscribe yet) |
+| `0000fee2-0000-1000-8000-00805f9b34fb` | `WRITE_NO_RESPONSE` | — | `3` occurrences | Primary MoYoung/Da Fit TX command pipe — **do not write** |
+| `0000fee3-0000-1000-8000-00805f9b34fb` | `NOTIFY` | `0x2902` | `4` occurrences | Secondary MoYoung/Da Fit sensor/health notify — keep unsubscribed |
+| `0000fee5-0000-1000-8000-00805f9b34fb` | `WRITE_NO_RESPONSE` | — | `4` occurrences | Bulk/watchface TX pipe — **do not write** |
+| `0000fee6-0000-1000-8000-00805f9b34fb` | `WRITE_NO_RESPONSE` | — | `3` occurrences | Auxiliary TX pipe — **do not write** |
+| `0000fee4-0000-1000-8000-00805f9b34fb` | `READ` | — | `0` occurrences | Unused/legacy `READ` characteristic (no DEX reference; unread) |
+
+### `SVC[8]` — Heart Rate (`0000180d-0000-1000-8000-00805f9b34fb`, SIG)
+
+| Characteristic | UUID | Properties | Descriptors | Observed Value / Policy |
+| --- | --- | --- | --- | --- |
+| Heart Rate Measurement | `00002a37-0000-1000-8000-00805f9b34fb` | `NOTIFY` | `0x2902` | Unsubscribed (low risk; requires explicit approval) |
+| Body Sensor Location | `00002a38-0000-1000-8000-00805f9b34fb` | `READ` | — | **`Other`** (`0`, `bytes=1`, `status=0`) |
+| Heart Rate Control Point | `00002a39-0000-1000-8000-00805f9b34fb` | `WRITE` | — | **Do NOT write** |
+
+### `SVC[9]` — 10th Service (`000002fd-3c17-d293-8e48-14fe2e4da212`, Proprietary Realtek)
+
+| UUID | Properties | Descriptors | Da Fit DEX Matches | Assessment |
+| --- | --- | --- | --- | --- |
+| `0000fd03-0000-1000-8000-00805f9b34fb` | `WRITE_NO_RESPONSE, WRITE` | — | `1` occurrence | Proprietary write pipe — **do not write** |
+| `0000fd04-0000-1000-8000-00805f9b34fb` | `NOTIFY` | `0x2902` | `1` occurrence | Proprietary notify pipe — keep unsubscribed |
+
+*(Note: `classes13.dex` in Da Fit contains `020002fd-3c17-d293-8e48-14fe2e4da212` alongside `0000d0ff-3c17-d293-8e48-14fe2e4da212` and `com.realsil.sdk.dfu`, as well as `02fd`/`fd03`/`fd04` references; `000002fd-...` exposes **zero** `READ` characteristics.)*
 
 ---
 
-## 4. Unexpanded Services & Preliminary Observations (Not Yet Verified Characteristic-by-Characteristic)
+## 3. Notification-Capable Characteristics & Risk Matrix
 
-### Observations from `BluetoothGatt` `logcat` (`PID 8819`, discovery callback registration)
+*(Note on `0xFEE7` vs `0xFEEA`: live inventory shows `0xFEA1` under `0xFEE7`, while `0xFEE1` and `0xFEE3` are under `0xFEEA`; `0xFF04` under `000001ff` is `READ, WRITE` rather than `NOTIFY`.)*
 
-During initial GATT service discovery, nRF Connect called `setCharacteristicNotification(..., enable: true)` for:
-
-- `00002a05-0000-1000-8000-00805f9b34fb` (Service Changed — standard under `0x1801`)
-- `00002a19-0000-1000-8000-00805f9b34fb` (Battery Level — confirmed under `0x180F`)
-- `00002a37-0000-1000-8000-00805f9b34fb` (Heart Rate Measurement — confirmed under `0x180D`)
-- `0000ff03-0000-1000-8000-00805f9b34fb` (parent service & properties unconfirmed — likely under `000001ff-3c17-...` or another vendor service; present in Da Fit DEX)
-- `0000fea1-0000-1000-8000-00805f9b34fb` (parent service & properties unconfirmed — hypothesized under `0xFEE7`; present in Da Fit DEX)
-- `0000fee1-0000-1000-8000-00805f9b34fb` (parent service & properties unconfirmed — hypothesized under `0xFEEA`; present in Da Fit DEX)
-- `0000fee3-0000-1000-8000-00805f9b34fb` (parent service & properties unconfirmed — hypothesized under `0xFEEA`; present in Da Fit DEX)
-- `0000fd04-0000-1000-8000-00805f9b34fb` (parent service & properties unconfirmed)
-
-### Da Fit DEX Cross-Reference (`com.crrepa.band.dafit`)
-
-Static string search of installed Da Fit DEX files (`2.9.28-24-gf2611b7c4f`) confirms Da Fit references:
-- `0000d0ff-3c17-d293-8e48-14fe2e4da212` (exact match for live service #6)
-- Related `-3c17-d293-8e48-14fe2e4da212` UUIDs (`00006287`, `00006387`, `00006487`, `00006587`, `020002fd`)
-- `0000ff01`–`0000ff04`, `fee7`/`fea1`, `feea`/`fee1`/`fee2`/`fee3`
-
-*These DEX references do **not** establish that every such characteristic exists on the Fire-Boltt 162; live expansion and export are required.*
+| Characteristic | Parent Service | Properties | CCCD | Identity & Risk Assessment | Subscription Decision |
+| --- | --- | --- | --- | --- | --- |
+| `0x2A19` Battery Level | `0x180F` | `READ, NOTIFY` | `0x2902` | Standard SIG battery percentage; **low risk** | Safe when explicitly enabled |
+| `0x2A37` HR Measurement | `0x180D` | `NOTIFY` | `0x2902` | Standard SIG optical HR stream; **low risk** | Requires explicit approval |
+| `0x2A05` Service Changed | `0x1801` | `INDICATE` | `0x2902` | Standard SIG GATT database change indication | OS-managed; do not alter |
+| `0xFF03` | `000001ff-3c17-...` | `NOTIFY` | `0x2902` | Realtek vendor notify; **unknown trigger/payload** | **Do NOT subscribe yet** |
+| `0xFF04` | `000001ff-3c17-...` | `READ, WRITE` | None | **Not notify-capable**; paired write/status register | **Do NOT write** |
+| `0xFEA1` | `0xFEE7` | `READ, NOTIFY` | `0x2902` | Hypothesized WeChat/Tencent step notify; **medium risk** | **Do NOT subscribe yet** |
+| `0xFEE1` | `0xFEEA` | `READ, NOTIFY` | `0x2902` | Primary MoYoung/Da Fit RX notify; **medium risk (active with Da Fit)** | **Do NOT subscribe yet** |
+| `0xFEE3` | `0xFEEA` | `NOTIFY` | `0x2902` | Secondary MoYoung/Da Fit notify; **medium risk** | **Do NOT subscribe yet** |
+| `0xFD04` | `000002fd-3c17-...` | `NOTIFY` | `0x2902` | Realtek vendor notify paired with `0xFD03`; **unverified role** | **Do NOT subscribe yet** |
 
 ---
 
-## 5. Read-Only Next Experiments Plan
+## 4. Proprietary Metadata Availability Assessment
 
-1. **Read-only standard characteristic reads** (single `READ` tap in nRF Connect, no writes, no CCCD changes):
-   - Battery Level (`0x2A19`)
-   - Manufacturer Name (`0x2A29`)
-   - Model Number (`0x2A24`)
-   - Hardware Revision (`0x2A27`)
-   - Firmware Revision (`0x2A26`)
-   - Software Revision (`0x2A28`)
-   - Body Sensor Location (`0x2A38`)
-2. **Privacy & safety guards**:
-   - **Do NOT read or publish** Serial Number String (`0x2A25`).
-   - **Do NOT write** to Heart Rate Control Point (`0x2A39`) or any proprietary characteristic.
-3. **Expand remaining 6 services & export log**:
-   - Expand `0x1801`, `0x1800`, `000001ff-3c17-...`, `0000d0ff-3c17-...`, `0xFEE7`, and `0xFEEA`, confirm bottom of service list, and export nRF Connect log to `docs/reverse-engineering/evidence/`.
+- **Confirmed unavailable in standard `0x180A`**: `Model Number` (`0x2A24`), `Hardware Revision` (`0x2A27`), and `Firmware Revision` (`0x2A26`) are verified `0`-byte empty responses (`bytes=0`, `status=0`). Only `Manufacturer Name` (`MOYOUNG-V2`) and `Software Revision` (`MOY-DXC3-2.0.4`) are populated.
+- **Proprietary `READ` characteristics**: None of the proprietary `READ` characteristics have been read yet, so **no live evidence** currently confirms model, hardware revision, firmware revision, device capabilities, or protocol version from proprietary services — they remain **unavailable / unverified** until read.
+- **Hypotheses for safe metadata candidates**: Realtek DFU documentation and Da Fit's `com.realsil.sdk.dfu` DEX references indicate `0xFFD3` (Patch Version), `0xFFD4` (App Version), and `0xFFF1` (Device Info) inside `0000d0ff-3c17-...` are the most likely read-only firmware/hardware metadata sources.
+
+---
+
+## 5. Safe Next Read-Only Experiments (Strictly No Writes / No CCCDs)
+
+1. **Standard SIG `READ`-only completions (zero risk)**:
+   - `0x1800`: `0x2A00` (Device Name), `0x2A01` (Appearance), `0x2A04` (PPCP), `0x2AA6` (Central Address Resolution)
+   - `0x1801`: `0x2B3A` (Server Supported Features)
+   - `0x180A`: `0x2A2A` (Regulatory Cert List), `0x2A50` (PnP ID)
+2. **Vetted Realtek `0xD0FF` version/info `READ`-only inspection (exclude `0xFFD2` MAC & never touch `0xFFD1` write)**:
+   - `0xFFD3` (Patch Version), `0xFFD4` (App Version), `0xFFF1` (Device Info), followed by `0xFFE0`, `0xFFE1`, `0xFFF3`, `0xFFF4`, `0xFFF5` (purely `READ` property, decode raw hex byte length without assuming format).
+3. **Other proprietary `READ` candidates (exclude `0xFEC9` MAC)**:
+   - `0xFF04` (read-only), `0xFEA1` (read-only), `0xFEE1` / `0xFEE4` (read-only; note `0xFEE4` is absent from Da Fit DEX so likely empty/static).
