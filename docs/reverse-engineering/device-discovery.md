@@ -126,8 +126,8 @@ Static string inspection of the installed Da Fit `base.apk` (`com.crrepa.ble` / 
 
 - **Simultaneous GATT Connection**: Verified `no.nordicsemi.android.mcp` (nRF Connect v4.29.1) connected via the Android `BONDED` route to `E5:4B:CC:30:84:85` (`mtu=247`) while `com.crrepa.band.dafit` remained connected (`bleAppName = com.crrepa.band.dafit#no.nordicsemi.android.mcp#`).
 - **UI Automation Constraint**: Verified `adb shell input tap` is blocked on this MIUI 14 `user/release-keys` build (`SecurityException: ... INJECT_EVENTS`); service expansion and read-only actions are performed on-device and captured via `uiautomator dump`, screenshots, and nRF Connect exports.
-- **Confirmed Standard Service Characteristics (Visual / UI Dump — Values Not Yet Read)**:
-  - `0x180F` Battery Service: `0x2A19` (`READ`, `NOTIFY`, CCCD `0x2902`)
-  - `0x180D` Heart Rate: `0x2A37` (`NOTIFY`, CCCD `0x2902`), `0x2A38` (`READ`), `0x2A39` (`WRITE` — untouched)
-  - `0x180A` Device Information: `0x2A29`, `0x2A24`, `0x2A25` (excluded from reading/publishing), `0x2A27`, `0x2A26`, `0x2A28`, `0x2A23`, `0x2A2A`, `0x2A50` (`READ`)
-- **Next**: Execute the read-only test plan (excluding `0x2A25` Serial Number and avoiding writes/CCCD changes), expand the remaining 6 services, and export the nRF Connect session log.
+- **Confirmed Standard Service Characteristics & First Live Read Results (`com.fireos.ble.prototype` on `2026-12-26 20:20:24`)**:
+  - `0x180F` Battery Service: `0x2A19` (`READ`, `NOTIFY`, CCCD `0x2902`) → **`72%`** (`status=0`)
+  - `0x180D` Heart Rate: `0x2A37` (`NOTIFY`, CCCD `0x2902`), `0x2A38` (`READ` → **`Other`**, `status=0`), `0x2A39` (`WRITE` — untouched)
+  - `0x180A` Device Information: `0x2A29` (`MOYOUNG-V2`), `0x2A28` (`MOY-DXC3-2.0.4`), `0x2A24`/`0x2A27`/`0x2A26` (returned empty/NUL payloads, `status=0`); `0x2A25` Serial Number & `0x2A23` System ID excluded from reading/publishing; `0x2A2A`/`0x2A50` unread.
+- **Next**: Expand the remaining 6 services (`0x1801`, `0x1800`, `000001ff-3c17-...`, `0000d0ff-3c17-...`, `0xFEE7`, `0xFEEA`) in nRF Connect, export the session log, and complete interactive Disconnect/Reconnect stability checks.

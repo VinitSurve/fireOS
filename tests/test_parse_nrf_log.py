@@ -86,10 +86,14 @@ class ParseNrfLogTests(unittest.TestCase):
             self.assertRegex(svc["uuid"], UUID_RE)
             for ch in svc["characteristics"]:
                 self.assertRegex(ch["uuid"], UUID_RE)
-                self.assertFalse(ch.get("value_read", False))
+                if "pii_excluded" in ch.get("safety_policy", ""):
+                    self.assertFalse(ch.get("value_read", False))
+                    self.assertNotIn("observed_value", ch)
         dev_info = next(s for s in data["services"] if s["short_uuid"] == "0x180A")
         serial = next(c for c in dev_info["characteristics"] if c["short_uuid"] == "0x2A25")
+        sys_id = next(c for c in dev_info["characteristics"] if c["short_uuid"] == "0x2A23")
         self.assertEqual(serial["safety_policy"], "pii_excluded_do_not_read_or_publish")
+        self.assertEqual(sys_id["safety_policy"], "pii_excluded_do_not_read_or_publish")
 
 
 if __name__ == "__main__":

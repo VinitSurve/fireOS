@@ -5,9 +5,9 @@
 - **View Scope**: **nRF Connect `CLIENT` tab only** (the `SERVER` tab displays the Android phone's own local GATT server and is excluded).
 - **Evidence Status**:
   - Primary service list (`9` services) and expanded characteristics for `0x180F`, `0x180D`, and `0x180A` are **visually confirmed** via nRF Connect screenshots and corroborated by live `uiautomator` UI hierarchy dumps (`0x180A`) and `BluetoothGatt` `logcat`.
-  - **No characteristic values have been read yet.**
+  - **7 allowlisted standard characteristic reads** were executed and confirmed on-device via `com.fireos.ble.prototype` (`ATT_READ_RSP`, `status=0` for all 7 reads; see [live-ble-validation-run1.md](./evidence/live-ble-validation-run1.md)).
   - **No actual notification payloads have been captured yet.**
-  - Machine-readable nRF Connect log export is still pending for final UUID/property verification across the remaining 6 services.
+  - Machine-readable nRF Connect log export is still pending for final UUID/property verification across the remaining 6 unexpanded services.
 
 ---
 
@@ -16,10 +16,14 @@
 1. **UUID & Properties Confirmed Visually** (nRF Connect `CLIENT` screenshots + live `uiautomator` dump):
    - All 9 primary service UUIDs.
    - Full characteristic lists and properties for `0x180F` (Battery Service), `0x180D` (Heart Rate), and `0x180A` (Device Information).
-2. **Values Actually Read**:
-   - **None** as of `2026-12-26 20:02` IST (see Read-Only Test Plan in Section 5).
+2. **Values Actually Read** (`com.fireos.ble.prototype` live GATT reads, `status=0` on `2026-12-26 20:20:24`–`20:20:26`):
+   - `0x2A19` Battery Level: **`72%`**
+   - `0x2A29` Manufacturer Name String: **`MOYOUNG-V2`**
+   - `0x2A28` Software Revision String: **`MOY-DXC3-2.0.4`**
+   - `0x2A38` Body Sensor Location: **`Other`** (raw enum `0`)
+   - `0x2A24` Model Number String, `0x2A27` Hardware Revision String, `0x2A26` Firmware Revision String: **Read succeeded (`status=0`), watch returned empty/NUL-only string (`""`)**
 3. **Notifications Actually Received**:
-   - **None** captured yet. Note: `BluetoothGatt` `logcat` showed nRF Connect calling `setCharacteristicNotification(..., enable: true)` on 8 notify/indicate UUIDs during initial discovery, which only reflects Android client callback registration, not received watch payloads or confirmed CCCD descriptor writes.
+   - **None** captured yet. Note: `BluetoothGatt` `logcat` showed nRF Connect calling `setCharacteristicNotification(..., enable: true)` on 8 notify/indicate UUIDs during initial discovery (and `BluetoothLeBasicConnection.onCharacteristicChanged` at `20:00:00.063`), which has not yet been exported or parsed into payloads.
 4. **Capabilities Inferred / Cross-Referenced, Not Yet Verified on Live Watch**:
    - Internal characteristics of `0x1800`, `0x1801`, `000001ff-3c17-d293-8e48-14fe2e4da212`, `0000d0ff-3c17-d293-8e48-14fe2e4da212`, `0xFEE7`, and `0xFEEA` (currently collapsed in UI; only partial clues from `logcat` and Da Fit DEX).
 
@@ -47,31 +51,31 @@
 
 ### Battery Service — `0x180F`
 
-| Characteristic | UUID | Properties | Descriptors | Value Read? |
+| Characteristic | UUID | Properties | Descriptors | Observed Value |
 | --- | --- | --- | --- | --- |
-| Battery Level | `0x2A19` | `READ`, `NOTIFY` | CCCD `0x2902` | Not yet |
+| Battery Level | `0x2A19` | `READ`, `NOTIFY` | CCCD `0x2902` | **`72%`** (`status=0`) |
 
 ### Heart Rate Service — `0x180D`
 
-| Characteristic | UUID | Properties | Descriptors | Value Read / Safety |
+| Characteristic | UUID | Properties | Descriptors | Observed Value / Safety |
 | --- | --- | --- | --- | --- |
 | Heart Rate Measurement | `0x2A37` | `NOTIFY` | CCCD `0x2902` | No notifications captured yet |
-| Body Sensor Location | `0x2A38` | `READ` | — | Not yet |
+| Body Sensor Location | `0x2A38` | `READ` | — | **`Other`** (`0`, `status=0`) |
 | Heart Rate Control Point | `0x2A39` | `WRITE` | — | **Do NOT write** |
 
 ### Device Information Service — `0x180A`
 
-| Characteristic | UUID | Properties | Value Read / Safety |
+| Characteristic | UUID | Properties | Observed Value / Safety |
 | --- | --- | --- | --- |
-| Manufacturer Name String | `0x2A29` | `READ` | Not yet |
-| Model Number String | `0x2A24` | `READ` | Not yet |
-| Serial Number String | `0x2A25` | `READ` | **Do NOT read or expose publicly** |
-| Hardware Revision String | `0x2A27` | `READ` | Not yet |
-| Firmware Revision String | `0x2A26` | `READ` | Not yet |
-| Software Revision String | `0x2A28` | `READ` | Not yet |
-| System ID | `0x2A23` | `READ` | Not yet |
-| IEEE 11073-20601 Regulatory Certification Data List | `0x2A2A` | `READ` | Not yet |
-| PnP ID | `0x2A50` | `READ` *(visually in screenshot; full title & UUID confirmed in `uiautomator`, verify full details in export)* | Not yet |
+| Manufacturer Name String | `0x2A29` | `READ` | **`MOYOUNG-V2`** (`status=0`) |
+| Model Number String | `0x2A24` | `READ` | Empty/NUL payload (`""`, `status=0`) |
+| Serial Number String | `0x2A25` | `READ` | **Excluded — do NOT read or publish** |
+| Hardware Revision String | `0x2A27` | `READ` | Empty/NUL payload (`""`, `status=0`) |
+| Firmware Revision String | `0x2A26` | `READ` | Empty/NUL payload (`""`, `status=0`) |
+| Software Revision String | `0x2A28` | `READ` | **`MOY-DXC3-2.0.4`** (`status=0`) |
+| System ID | `0x2A23` | `READ` | **Excluded — do NOT read or publish** |
+| IEEE 11073-20601 Regulatory Certification Data List | `0x2A2A` | `READ` | Not read |
+| PnP ID | `0x2A50` | `READ` *(visually in screenshot; full title & UUID confirmed in `uiautomator`, verify full details in export)* | Not read |
 
 ---
 

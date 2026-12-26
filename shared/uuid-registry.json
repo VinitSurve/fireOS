@@ -21,6 +21,7 @@
           "name": "Service Changed",
           "properties": [],
           "verification_status": "logcat_notify_registration_only",
+          "value_read": false,
           "safety_policy": "do_not_modify"
         }
       ]
@@ -58,8 +59,9 @@
           "name": "Battery Level",
           "properties": ["READ", "NOTIFY"],
           "descriptors": ["0x2902"],
-          "verification_status": "confirmed_visual",
-          "value_read": false,
+          "verification_status": "confirmed_live_read",
+          "value_read": true,
+          "observed_value": "72%",
           "safety_policy": "read_only_safe"
         }
       ]
@@ -77,8 +79,9 @@
           "short_uuid": "0x2A29",
           "name": "Manufacturer Name String",
           "properties": ["READ"],
-          "verification_status": "confirmed_visual_and_uiautomator",
-          "value_read": false,
+          "verification_status": "confirmed_live_read",
+          "value_read": true,
+          "observed_value": "MOYOUNG-V2",
           "safety_policy": "read_only_safe"
         },
         {
@@ -86,8 +89,9 @@
           "short_uuid": "0x2A24",
           "name": "Model Number String",
           "properties": ["READ"],
-          "verification_status": "confirmed_visual_and_uiautomator",
-          "value_read": false,
+          "verification_status": "confirmed_live_read",
+          "value_read": true,
+          "observed_value": "",
           "safety_policy": "read_only_safe"
         },
         {
@@ -104,8 +108,9 @@
           "short_uuid": "0x2A27",
           "name": "Hardware Revision String",
           "properties": ["READ"],
-          "verification_status": "confirmed_visual_and_uiautomator",
-          "value_read": false,
+          "verification_status": "confirmed_live_read",
+          "value_read": true,
+          "observed_value": "",
           "safety_policy": "read_only_safe"
         },
         {
@@ -113,8 +118,9 @@
           "short_uuid": "0x2A26",
           "name": "Firmware Revision String",
           "properties": ["READ"],
-          "verification_status": "confirmed_visual_and_uiautomator",
-          "value_read": false,
+          "verification_status": "confirmed_live_read",
+          "value_read": true,
+          "observed_value": "",
           "safety_policy": "read_only_safe"
         },
         {
@@ -122,8 +128,9 @@
           "short_uuid": "0x2A28",
           "name": "Software Revision String",
           "properties": ["READ"],
-          "verification_status": "confirmed_visual_and_uiautomator",
-          "value_read": false,
+          "verification_status": "confirmed_live_read",
+          "value_read": true,
+          "observed_value": "MOY-DXC3-2.0.4",
           "safety_policy": "read_only_safe"
         },
         {
@@ -133,7 +140,7 @@
           "properties": ["READ"],
           "verification_status": "confirmed_visual_and_uiautomator",
           "value_read": false,
-          "safety_policy": "read_only_optional"
+          "safety_policy": "pii_excluded_do_not_read_or_publish"
         },
         {
           "uuid": "00002a2a-0000-1000-8000-00805f9b34fb",
@@ -208,8 +215,9 @@
           "short_uuid": "0x2A38",
           "name": "Body Sensor Location",
           "properties": ["READ"],
-          "verification_status": "confirmed_visual",
-          "value_read": false,
+          "verification_status": "confirmed_live_read",
+          "value_read": true,
+          "observed_value": "Other",
           "safety_policy": "read_only_safe"
         },
         {
