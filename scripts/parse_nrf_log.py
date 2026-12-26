@@ -89,6 +89,7 @@ FIREOS_DESC_READ_RE = re.compile(
 )
 FIREOS_NOTIFY_RE = re.compile(
     r"FireOSBle(?:\(\d+\))?:\s+Notify\s+uuid=(?P<uuid>[0-9a-fA-F-]+)\s+bytes=(?P<bytes>\d+)"
+    r"(?:\s+hex=\[(?P<hex>[^\]]+)\])?"
 )
 
 
@@ -190,6 +191,44 @@ def decode_proprietary_payload(uuid: str, payload: bytes) -> dict[str, Any] | No
     if norm == "0000fff4-0000-1000-8000-00805f9b34fb":
         return decode_realtek_image_section_sizes(payload)
     return None
+
+
+def decode_heart_rate_measurement(payload: bytes) -> dict[str, Any] | None:
+    """Decode Bluetooth SIG 0x2A37 Heart Rate Measurement (8-bit and 16-bit) with bounds checks."""
+    if len(payload) < 2:
+        return None
+    flags = payload[0]
+    is_16bit = bool(flags & 0x01)
+    if is_16bit:
+        if len(payload) < 3:
+            return None
+        bpm = int.from_bytes(payload[1:3], "little")
+        offset = 3
+    else:
+        bpm = payload[1]
+        offset = 2
+    contact_bits = (flags >> 1) & 0x03
+    contact = {2: "not_detected", 3: "detected"}.get(contact_bits, "not_supported")
+    energy_kj = None
+    if flags & 0x08:
+        if offset + 2 > len(payload):
+            return None
+        energy_kj = int.from_bytes(payload[offset : offset + 2], "little")
+        offset += 2
+    rr_intervals_raw: list[int] = []
+    if flags & 0x10:
+        if (len(payload) - offset) % 2 != 0:
+            return None
+        while offset + 2 <= len(payload):
+            rr_intervals_raw.append(int.from_bytes(payload[offset : offset + 2], "little"))
+            offset += 2
+    return {
+        "bpm": bpm,
+        "is_16bit": is_16bit,
+        "sensor_contact": contact,
+        "energy_expended_kj": energy_kj,
+        "rr_intervals_raw": rr_intervals_raw,
+    }
 
 
 def normalize_uuid(raw_uuid: str) -> str:
@@ -367,11 +406,20 @@ def parse_fireosble_logcat(content: str) -> dict[str, Any]:
         notify_match = FIREOS_NOTIFY_RE.search(line)
         if notify_match:
             uuid = normalize_uuid(notify_match.group("uuid"))
+            raw_hex = (notify_match.group("hex") or "").strip()
+            payload = parse_hex_bytes(raw_hex) if raw_hex else None
+            decoded_hr = (
+                decode_heart_rate_measurement(payload)
+                if (payload is not None and uuid == "00002a37-0000-1000-8000-00805f9b34fb")
+                else None
+            )
             notifications.append(
                 {
                     "uuid": uuid,
                     "bytes": int(notify_match.group("bytes")),
+                    "hex": raw_hex or None,
                     "sensitive": is_sensitive_uuid(uuid),
+                    "decoded": decoded_hr,
                 }
             )
             continue

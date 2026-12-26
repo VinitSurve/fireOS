@@ -10,6 +10,7 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
 from parse_nrf_log import (  # noqa: E402
+    decode_heart_rate_measurement,
     decode_realtek_device_info_x0014,
     decode_realtek_image_section_sizes,
     decode_realtek_image_versions,
@@ -173,6 +174,31 @@ class ParseNrfLogTests(unittest.TestCase):
         self.assertEqual(len(parsed["descriptor_reads"]), 2)
         self.assertEqual(parsed["descriptor_reads"][0]["state"], "Notify Enabled (0x0001)")
         self.assertEqual(parsed["notifications"], [])
+
+    def test_decode_heart_rate_measurement_and_notify_line(self) -> None:
+        hr8 = decode_heart_rate_measurement(bytes([0x06, 74]))
+        self.assertIsNotNone(hr8)
+        self.assertEqual(hr8["bpm"], 74)
+        self.assertFalse(hr8["is_16bit"])
+        self.assertEqual(hr8["sensor_contact"], "detected")
+
+        hr16 = decode_heart_rate_measurement(bytes.fromhex("19 04 01 32 00 20 03"))
+        self.assertIsNotNone(hr16)
+        self.assertEqual(hr16["bpm"], 260)
+        self.assertTrue(hr16["is_16bit"])
+        self.assertEqual(hr16["energy_expended_kj"], 50)
+        self.assertEqual(hr16["rr_intervals_raw"], [800])
+
+        self.assertIsNone(decode_heart_rate_measurement(b"\x00"))
+        self.assertIsNone(decode_heart_rate_measurement(b"\x01\x48"))
+
+        notify_log = (
+            "12-26 21:15:01.100 I/FireOSBle(30001): Notify uuid=00002a37-0000-1000-8000-00805f9b34fb "
+            "bytes=2 hex=[06 4B] bpm=75 details=\"8b contact=detected\"\n"
+        )
+        parsed = parse_fireosble_logcat(notify_log)
+        self.assertEqual(len(parsed["notifications"]), 1)
+        self.assertEqual(parsed["notifications"][0]["decoded"]["bpm"], 75)
 
 
 if __name__ == "__main__":
