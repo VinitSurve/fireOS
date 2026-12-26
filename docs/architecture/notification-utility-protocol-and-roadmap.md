@@ -12,7 +12,12 @@
 Static inspection of `com.crrepa.band.dafit` (`classes6.dex`–`classes9.dex`) establishes how Da Fit drives MoYoung-V2 watches over GATT service `0xFEEA`:
 
 1. **Packet Framing (`classes6.dex` `LM4/q.a(int cmdId, byte[] payload)` & `classes9.dex` `Lf5/b.c2(byte[])`)**:
-   - Outbound commands use a 5-byte `0xFE 0xEA` frame header (`byte[0] = 0xFE`, `byte[1] = 0xEA`, flags/version/length bytes at `[2..3]`, command ID at `[4]`, followed by payload bytes).
+   - Outbound commands use a 5-byte `0xFE 0xEA` header before `System.arraycopy(payload, 0, out, 5, payload.length)`:
+     - `out[0] = 0xFE`, `out[1] = 0xEA`
+     - `totalLen = 5 + payload.length`:
+       - if `totalLen < 20`: `out[2] = 0x10`, `out[3] = totalLen & 0xFF`
+       - if `totalLen >= 20`: `out[2] = 0x20 | ((totalLen >> 8) & 0xFF)`, `out[3] = totalLen & 0xFF`
+     - `out[4] = cmdId & 0xFF`, followed by `payload` at `out[5..]`
    - Inbound packets on `0xFEE1` / `0xFEE3` are validated by `Lf5/b.c2` against the `0xFE 0xEA` header and declared payload length before dispatch to listeners.
 2. **GATT Transport Channels (`classes9.dex` `Lm5/b`, `Lf5/g`)**:
    - `0xFEE2` (`WRITE_NO_RESPONSE`): primary command TX channel.
@@ -28,6 +33,9 @@ Static inspection of `com.crrepa.band.dafit` (`classes6.dex`–`classes9.dex`) e
    - `0x61`: `findDevice()` (watch vibrate/ring alert)
    - `0x7B`: `setMusicPlayerState(state)`
    - Plus multi-byte encoders for `sendMessage` (`LV4/a` -> `filterEmoji`, UTF-8 byte-length cap per watch model), `syncTime` (`LM4/C0.b`), `sendNewAlarm` (`x.a`), `sendTodayWeather` (`n.a`), `sendSongTitle`/`sendLyrics` (`LM4/g0.a`), `queryQuickResponsesCount` (`G.a`), and `queryReplyAppConfig`/`sendReplyAppMessage` (`Lg5/f`, `t0.a`).
+4. **DEX-Confirmed Type Constants (`classes7.dex`)**:
+   - `CRPBleMessageType`: `PHONE=0`, `SMS=1`, `WHATSAPP=4`, `EMAIL=11`, `TELEGRAM=14`, `GMAIL=17`, `CALENDAR_GOOGLE=18`, `PHONEPE=23`, `MISS_CALL=45`, `WHATSAPP_BUSINESS=46`, `CALENDAR_DEFAULT=57`, `OTHER=128`.
+   - `CRPPhoneOperationType`: `MUSIC_PLAY_OR_PAUSE=0`, `MUSIC_PREVIOUS=1`, `MUSIC_NEXT=2`, `REJECT_INCOMING=3`, `VOLUME_UP=4`, `VOLUME_DOWN=5`, `MUSIC_PLAY=6`, `MUSIC_PAUSE=7`.
 
 > [!IMPORTANT]
 > **Static DEX Presence != Guaranteed Watch Firmware Support**
