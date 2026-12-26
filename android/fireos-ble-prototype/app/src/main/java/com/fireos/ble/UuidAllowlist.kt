@@ -10,6 +10,8 @@ import java.util.UUID
  * and all write/OTA/DFU characteristics.
  */
 object UuidAllowlist {
+    val GENERIC_ATTRIBUTE_SERVICE: UUID = UUID.fromString("00001801-0000-1000-8000-00805f9b34fb")
+    val GENERIC_ACCESS_SERVICE: UUID = UUID.fromString("00001800-0000-1000-8000-00805f9b34fb")
     val BATTERY_SERVICE: UUID = UUID.fromString("0000180f-0000-1000-8000-00805f9b34fb")
     val DEVICE_INFO_SERVICE: UUID = UUID.fromString("0000180a-0000-1000-8000-00805f9b34fb")
     val HEART_RATE_SERVICE: UUID = UUID.fromString("0000180d-0000-1000-8000-00805f9b34fb")
@@ -21,13 +23,24 @@ object UuidAllowlist {
     val REALTEK_02FD_SERVICE_BLOCKED: UUID = UUID.fromString("000002fd-3c17-d293-8e48-14fe2e4da212")
 
     // Standard SIG allowlisted READ characteristics
+    val SERVER_SUPPORTED_FEATURES: UUID = UUID.fromString("00002b3a-0000-1000-8000-00805f9b34fb")
+    val DEVICE_NAME: UUID = UUID.fromString("00002a00-0000-1000-8000-00805f9b34fb")
+    val APPEARANCE: UUID = UUID.fromString("00002a01-0000-1000-8000-00805f9b34fb")
+    val PPCP: UUID = UUID.fromString("00002a04-0000-1000-8000-00805f9b34fb")
+    val CENTRAL_ADDRESS_RESOLUTION: UUID = UUID.fromString("00002aa6-0000-1000-8000-00805f9b34fb")
     val BATTERY_LEVEL: UUID = UUID.fromString("00002a19-0000-1000-8000-00805f9b34fb")
     val MANUFACTURER_NAME: UUID = UUID.fromString("00002a29-0000-1000-8000-00805f9b34fb")
     val MODEL_NUMBER: UUID = UUID.fromString("00002a24-0000-1000-8000-00805f9b34fb")
     val HARDWARE_REVISION: UUID = UUID.fromString("00002a27-0000-1000-8000-00805f9b34fb")
     val FIRMWARE_REVISION: UUID = UUID.fromString("00002a26-0000-1000-8000-00805f9b34fb")
     val SOFTWARE_REVISION: UUID = UUID.fromString("00002a28-0000-1000-8000-00805f9b34fb")
+    val REGULATORY_CERT_LIST: UUID = UUID.fromString("00002a2a-0000-1000-8000-00805f9b34fb")
+    val PNP_ID: UUID = UUID.fromString("00002a50-0000-1000-8000-00805f9b34fb")
     val BODY_SENSOR_LOCATION: UUID = UUID.fromString("00002a38-0000-1000-8000-00805f9b34fb")
+
+    // Standard SIG notify characteristics & CCCD descriptor (for read-only inspection)
+    val HEART_RATE_MEASUREMENT: UUID = UUID.fromString("00002a37-0000-1000-8000-00805f9b34fb")
+    val CCCD_DESCRIPTOR: UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
 
     // Phase 0.5 vetted proprietary READ characteristics
     val FFD3_PATCH_VERSION: UUID = UUID.fromString("0000ffd3-0000-1000-8000-00805f9b34fb")
@@ -54,6 +67,13 @@ object UuidAllowlist {
     val FD03_WRITE_BLOCKED: UUID = UUID.fromString("0000fd03-0000-1000-8000-00805f9b34fb")
 
     private val STANDARD_SERVICE_CHAR_PAIRS: Map<UUID, Set<UUID>> = mapOf(
+        GENERIC_ATTRIBUTE_SERVICE to setOf(SERVER_SUPPORTED_FEATURES),
+        GENERIC_ACCESS_SERVICE to setOf(
+            DEVICE_NAME,
+            APPEARANCE,
+            PPCP,
+            CENTRAL_ADDRESS_RESOLUTION,
+        ),
         BATTERY_SERVICE to setOf(BATTERY_LEVEL),
         DEVICE_INFO_SERVICE to setOf(
             MANUFACTURER_NAME,
@@ -61,8 +81,15 @@ object UuidAllowlist {
             HARDWARE_REVISION,
             FIRMWARE_REVISION,
             SOFTWARE_REVISION,
+            REGULATORY_CERT_LIST,
+            PNP_ID,
         ),
         HEART_RATE_SERVICE to setOf(BODY_SENSOR_LOCATION),
+    )
+
+    private val ALLOWED_CCCD_READ_PAIRS: Map<UUID, Set<UUID>> = mapOf(
+        BATTERY_SERVICE to setOf(BATTERY_LEVEL),
+        HEART_RATE_SERVICE to setOf(HEART_RATE_MEASUREMENT),
     )
 
     private val VETTED_PROPRIETARY_READ_PAIRS: Map<UUID, Set<UUID>> = mapOf(
@@ -104,4 +131,16 @@ object UuidAllowlist {
     fun isReadAllowed(serviceUuid: UUID?, characteristicUuid: UUID): Boolean =
         isStandardReadAllowed(serviceUuid, characteristicUuid) ||
             isProprietaryReadAllowed(serviceUuid, characteristicUuid)
+
+    /** Read-only CCCD inspection is allowed solely on Battery (0x2A19) and Heart Rate (0x2A37). */
+    fun isDescriptorReadAllowed(
+        serviceUuid: UUID?,
+        characteristicUuid: UUID?,
+        descriptorUuid: UUID?,
+    ): Boolean {
+        if (serviceUuid == null || characteristicUuid == null || descriptorUuid != CCCD_DESCRIPTOR) {
+            return false
+        }
+        return ALLOWED_CCCD_READ_PAIRS[serviceUuid]?.contains(characteristicUuid) == true
+    }
 }

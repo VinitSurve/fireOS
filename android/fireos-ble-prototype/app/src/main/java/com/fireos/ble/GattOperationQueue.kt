@@ -11,13 +11,16 @@ class GattOperationQueue<T>(
     private val serviceUuidOf: (T) -> UUID?,
     private val charUuidOf: (T) -> UUID,
     private val dispatchRead: (T) -> Boolean,
+    private val canEnqueue: (T) -> Boolean = { item ->
+        UuidAllowlist.isReadAllowed(serviceUuidOf(item), charUuidOf(item))
+    },
 ) {
     private val pending = ArrayDeque<T>()
     private var inFlightUuid: UUID? = null
 
     @Synchronized
     fun enqueueRead(item: T): Boolean {
-        if (!UuidAllowlist.isReadAllowed(serviceUuidOf(item), charUuidOf(item))) {
+        if (!canEnqueue(item)) {
             return false
         }
         pending.addLast(item)

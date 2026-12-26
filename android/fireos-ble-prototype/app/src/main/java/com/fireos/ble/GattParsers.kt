@@ -177,6 +177,77 @@ object GattParsers {
         }
     }
 
+    /** Parse 0x2A01 Appearance (uint16 LE). */
+    fun parseAppearance(payload: ByteArray): String? {
+        val code = decodeUInt16LE(payload, 0) ?: return null
+        val label = when (code) {
+            0x0000 -> "Unknown"
+            0x00C0 -> "Generic Watch"
+            0x00C1 -> "Sports Watch"
+            0x00C2 -> "Smartwatch"
+            else -> "Code"
+        }
+        return "%s (0x%04X)".format(label, code)
+    }
+
+    /** Parse 0x2A04 Peripheral Preferred Connection Parameters (8 bytes LE). */
+    fun parsePreferredConnectionParams(payload: ByteArray): String? {
+        if (payload.size < 8) return null
+        val minRaw = decodeUInt16LE(payload, 0) ?: return null
+        val maxRaw = decodeUInt16LE(payload, 2) ?: return null
+        val latency = decodeUInt16LE(payload, 4) ?: return null
+        val timeoutRaw = decodeUInt16LE(payload, 6) ?: return null
+        val minStr = if (minRaw == 0xFFFF) "none" else "%.2fms".format(minRaw * 1.25)
+        val maxStr = if (maxRaw == 0xFFFF) "none" else "%.2fms".format(maxRaw * 1.25)
+        val timeoutStr = if (timeoutRaw == 0xFFFF) "none" else "${timeoutRaw * 10}ms"
+        return "min=$minStr, max=$maxStr, latency=$latency, timeout=$timeoutStr"
+    }
+
+    /** Parse 0x2AA6 Central Address Resolution (1 byte). */
+    fun parseCentralAddressResolution(payload: ByteArray): String? {
+        if (payload.isEmpty()) return null
+        return when (val v = payload[0].toInt() and 0xFF) {
+            0 -> "Not Supported (0)"
+            1 -> "Supported (1)"
+            else -> "Reserved ($v)"
+        }
+    }
+
+    /** Parse 0x2B3A Server Supported Features bitmask. */
+    fun parseServerSupportedFeatures(payload: ByteArray): String? {
+        if (payload.isEmpty()) return null
+        val bits = payload[0].toInt() and 0xFF
+        val flags = if ((bits and 0x01) != 0) "EATT" else "None"
+        return "$flags (${formatHexBytes(payload)})"
+    }
+
+    /** Parse 0x2A50 PnP ID (7 bytes LE; format matches Realtek DisInfo.fromBytes). */
+    fun parsePnpId(payload: ByteArray): String? {
+        if (payload.size < 7) return null
+        val source = payload[0].toInt() and 0xFF
+        val vendorId = decodeUInt16LE(payload, 1) ?: return null
+        val productId = decodeUInt16LE(payload, 3) ?: return null
+        val version = decodeUInt16LE(payload, 5) ?: return null
+        val srcLabel = when (source) {
+            1 -> "BT_SIG"
+            2 -> "USB_IF"
+            else -> "Src($source)"
+        }
+        return "%s VID=0x%04X PID=0x%04X ver=0x%04X".format(srcLabel, vendorId, productId, version)
+    }
+
+    /** Parse 0x2902 Client Characteristic Configuration Descriptor (uint16 LE). */
+    fun parseCccdState(payload: ByteArray): String? {
+        val value = decodeUInt16LE(payload, 0) ?: return null
+        return when (value) {
+            0x0000 -> "Disabled (0x0000)"
+            0x0001 -> "Notify Enabled (0x0001)"
+            0x0002 -> "Indicate Enabled (0x0002)"
+            0x0003 -> "Notify+Indicate (0x0003)"
+            else -> "0x%04X".format(value)
+        }
+    }
+
     fun formatProperties(properties: Int): String {
         val names = mutableListOf<String>()
         if ((properties and BluetoothGattCharacteristic.PROPERTY_BROADCAST) != 0) names.add("BROADCAST")

@@ -5,6 +5,7 @@ import android.bluetooth.BluetoothDevice
 import android.bluetooth.BluetoothGatt
 import android.bluetooth.BluetoothGattCallback
 import android.bluetooth.BluetoothGattCharacteristic
+import android.bluetooth.BluetoothGattDescriptor
 import android.bluetooth.BluetoothProfile
 import android.content.Context
 import android.os.Build
@@ -32,9 +33,36 @@ data class WatchTelemetrySnapshot(
     val firmwareRevision: String? = null,
     val softwareRevision: String? = null,
     val bodySensorLocation: String? = null,
+    val deviceName: String? = null,
+    val appearance: String? = null,
+    val preferredConnParams: String? = null,
+    val centralAddrResolution: String? = null,
+    val serverSupportedFeatures: String? = null,
+    val regulatoryCertHex: String? = null,
+    val pnpId: String? = null,
+    val batteryCccdState: String? = null,
+    val heartRateCccdState: String? = null,
+    val batteryPassiveNotifyRegistered: Boolean = false,
+    val batteryNotifyCount: Int = 0,
+    val lastBatteryNotifyPercent: Int? = null,
     val discoveredServices: List<String> = emptyList(),
     val proprietaryReads: List<String> = emptyList(),
 )
+
+private sealed interface GattReadOp {
+    val serviceUuid: UUID?
+    val keyUuid: UUID
+
+    data class CharRead(val ch: BluetoothGattCharacteristic) : GattReadOp {
+        override val serviceUuid: UUID? get() = ch.service?.uuid
+        override val keyUuid: UUID get() = ch.uuid
+    }
+
+    data class DescRead(val desc: BluetoothGattDescriptor) : GattReadOp {
+        override val serviceUuid: UUID? get() = desc.characteristic?.service?.uuid
+        override val keyUuid: UUID get() = desc.uuid
+    }
+}
 
 /**
  * Secondary read-only BluetoothGatt client designed to coexist with Da Fit.
@@ -53,7 +81,7 @@ class ReadOnlyGattClient(private val context: Context) {
     private var connectedMac: String? = null
 
     @Volatile
-    private var queue: GattOperationQueue<BluetoothGattCharacteristic>? = null
+    private var queue: GattOperationQueue<GattReadOp>? = null
 
     @SuppressLint("MissingPermission")
     fun connect(device: BluetoothDevice) {
@@ -136,10 +164,25 @@ class ReadOnlyGattClient(private val context: Context) {
                 return
             }
 
-            val opQueue = GattOperationQueue<BluetoothGattCharacteristic>(
-                serviceUuidOf = { ch -> ch.service?.uuid },
-                charUuidOf = { ch -> ch.uuid },
-                dispatchRead = { characteristic -> client.readCharacteristic(characteristic) },
+            val opQueue = GattOperationQueue<GattReadOp>(
+                serviceUuidOf = { op -> op.serviceUuid },
+                charUuidOf = { op -> op.keyUuid },
+                dispatchRead = { op ->
+                    when (op) {
+                        is GattReadOp.CharRead -> client.readCharacteristic(op.ch)
+                        is GattReadOp.DescRead -> client.readDescriptor(op.desc)
+                    }
+                },
+                canEnqueue = { op ->
+                    when (op) {
+                        is GattReadOp.CharRead -> UuidAllowlist.isReadAllowed(op.serviceUuid, op.ch.uuid)
+                        is GattReadOp.DescRead -> UuidAllowlist.isDescriptorReadAllowed(
+                            op.serviceUuid,
+                            op.desc.characteristic?.uuid,
+                            op.desc.uuid,
+                        )
+                    }
+                },
             )
             queue = opQueue
 
@@ -155,6 +198,19 @@ class ReadOnlyGattClient(private val context: Context) {
                 }
             }
 
+            // Register local-only passive listener on 0x2A19 Battery Level (no 0x2902 CCCD write).
+            val batteryChar = client.getService(UuidAllowlist.BATTERY_SERVICE)
+                ?.getCharacteristic(UuidAllowlist.BATTERY_LEVEL)
+            val batteryLocalNotifyOk = if (batteryChar != null) {
+                client.setCharacteristicNotification(batteryChar, true)
+            } else {
+                false
+            }
+            Log.i(
+                "FireOSBle",
+                "PassiveNotifyLocal uuid=${UuidAllowlist.BATTERY_LEVEL} enabled=$batteryLocalNotifyOk cccdWrite=false",
+            )
+
             // Skip standard characteristics verified empty in Runs 1-2, plus legacy OTA chars
             // (FFD3/FFD4) that return ATT 0x0A (status=10) on Realtek protocolType=0x0014.
             val skippedProbeReads = setOf(
@@ -164,18 +220,32 @@ class ReadOnlyGattClient(private val context: Context) {
                 UuidAllowlist.FFD3_PATCH_VERSION,
                 UuidAllowlist.FFD4_APP_VERSION,
             )
-            val allowed = client.services
+            val charReads = client.services
                 .flatMap { service -> service.characteristics }
                 .filter { ch ->
                     UuidAllowlist.isReadAllowed(ch.service?.uuid, ch.uuid) && ch.uuid !in skippedProbeReads
                 }
+                .map { GattReadOp.CharRead(it) }
+            val descReads = client.services
+                .flatMap { service -> service.characteristics }
+                .flatMap { ch -> ch.descriptors }
+                .filter { desc ->
+                    UuidAllowlist.isDescriptorReadAllowed(
+                        desc.characteristic?.service?.uuid,
+                        desc.characteristic?.uuid,
+                        desc.uuid,
+                    )
+                }
+                .map { GattReadOp.DescRead(it) }
+            val allReads = charReads + descReads
             _snapshot.value = _snapshot.value.copy(
                 connectionState = WatchConnectionState.READY,
+                batteryPassiveNotifyRegistered = batteryLocalNotifyOk,
                 discoveredServices = summaryLines,
                 proprietaryReads = emptyList(),
             )
-            Log.i("FireOSBle", "Services discovered=${client.services.size}, queuedReads=${allowed.size}")
-            allowed.forEach { opQueue.enqueueRead(it) }
+            Log.i("FireOSBle", "Services discovered=${client.services.size}, queuedReads=${allReads.size} (chars=${charReads.size}, descs=${descReads.size})")
+            allReads.forEach { opQueue.enqueueRead(it) }
         }
 
         @Deprecated("Required for API < 33")
@@ -197,6 +267,89 @@ class ReadOnlyGattClient(private val context: Context) {
         ) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                 handleRead(characteristic.uuid, status, value)
+            }
+        }
+
+        @Deprecated("Required for API < 33")
+        override fun onDescriptorRead(
+            client: BluetoothGatt,
+            descriptor: BluetoothGattDescriptor,
+            status: Int,
+        ) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                @Suppress("DEPRECATION")
+                val payload = descriptor.value ?: ByteArray(0)
+                handleDescriptorRead(descriptor, status, payload)
+            }
+        }
+
+        override fun onDescriptorRead(
+            client: BluetoothGatt,
+            descriptor: BluetoothGattDescriptor,
+            status: Int,
+            value: ByteArray,
+        ) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                handleDescriptorRead(descriptor, status, value)
+            }
+        }
+
+        @Deprecated("Required for API < 33")
+        override fun onCharacteristicChanged(
+            client: BluetoothGatt,
+            characteristic: BluetoothGattCharacteristic,
+        ) {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+                @Suppress("DEPRECATION")
+                val payload = characteristic.value ?: ByteArray(0)
+                handleCharacteristicChanged(characteristic.uuid, payload)
+            }
+        }
+
+        override fun onCharacteristicChanged(
+            client: BluetoothGatt,
+            characteristic: BluetoothGattCharacteristic,
+            value: ByteArray,
+        ) {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                handleCharacteristicChanged(characteristic.uuid, value)
+            }
+        }
+
+        private fun handleDescriptorRead(
+            descriptor: BluetoothGattDescriptor,
+            status: Int,
+            value: ByteArray,
+        ) {
+            val charUuid = descriptor.characteristic?.uuid
+            val state = if (status == BluetoothGatt.GATT_SUCCESS) {
+                GattParsers.parseCccdState(value) ?: "raw=[${GattParsers.formatHexBytes(value)}]"
+            } else {
+                "err=$status"
+            }
+            Log.i(
+                "FireOSBle",
+                "DescRead char=$charUuid desc=${descriptor.uuid} status=$status bytes=${value.size} hex=[${GattParsers.formatHexBytes(value)}] state=\"$state\"",
+            )
+            val current = _snapshot.value
+            _snapshot.value = when (charUuid) {
+                UuidAllowlist.BATTERY_LEVEL -> current.copy(batteryCccdState = state)
+                UuidAllowlist.HEART_RATE_MEASUREMENT -> current.copy(heartRateCccdState = state)
+                else -> current
+            }
+            queue?.onReadCompleted(descriptor.uuid)
+        }
+
+        private fun handleCharacteristicChanged(uuid: UUID, value: ByteArray) {
+            if (uuid == UuidAllowlist.BATTERY_LEVEL) {
+                val pct = GattParsers.parseBatteryLevel(value)
+                Log.i("FireOSBle", "Notify uuid=$uuid bytes=${value.size} percent=$pct")
+                val current = _snapshot.value
+                _snapshot.value = current.copy(
+                    batteryPercent = pct ?: current.batteryPercent,
+                    batteryNotifyCount = current.batteryNotifyCount + 1,
+                    lastBatteryNotifyPercent = pct,
+                )
             }
         }
 
@@ -224,8 +377,9 @@ class ReadOnlyGattClient(private val context: Context) {
                 val current = _snapshot.value
                 _snapshot.value = current.copy(proprietaryReads = current.proprietaryReads + line)
             } else if (status == BluetoothGatt.GATT_SUCCESS) {
+                val hex = GattParsers.formatHexBytes(value)
                 val current = _snapshot.value
-                _snapshot.value = when (uuid) {
+                val updated = when (uuid) {
                     UuidAllowlist.BATTERY_LEVEL -> current.copy(batteryPercent = GattParsers.parseBatteryLevel(value))
                     UuidAllowlist.MANUFACTURER_NAME -> current.copy(manufacturerName = GattParsers.parseUtf8String(value))
                     UuidAllowlist.MODEL_NUMBER -> current.copy(modelNumber = GattParsers.parseUtf8String(value))
@@ -233,8 +387,19 @@ class ReadOnlyGattClient(private val context: Context) {
                     UuidAllowlist.FIRMWARE_REVISION -> current.copy(firmwareRevision = GattParsers.parseUtf8String(value))
                     UuidAllowlist.SOFTWARE_REVISION -> current.copy(softwareRevision = GattParsers.parseUtf8String(value))
                     UuidAllowlist.BODY_SENSOR_LOCATION -> current.copy(bodySensorLocation = GattParsers.parseBodySensorLocation(value))
+                    UuidAllowlist.DEVICE_NAME -> current.copy(deviceName = GattParsers.parseUtf8String(value))
+                    UuidAllowlist.APPEARANCE -> current.copy(appearance = GattParsers.parseAppearance(value) ?: hex)
+                    UuidAllowlist.PPCP -> current.copy(preferredConnParams = GattParsers.parsePreferredConnectionParams(value) ?: hex)
+                    UuidAllowlist.CENTRAL_ADDRESS_RESOLUTION -> current.copy(centralAddrResolution = GattParsers.parseCentralAddressResolution(value) ?: hex)
+                    UuidAllowlist.SERVER_SUPPORTED_FEATURES -> current.copy(serverSupportedFeatures = GattParsers.parseServerSupportedFeatures(value) ?: hex)
+                    UuidAllowlist.REGULATORY_CERT_LIST -> current.copy(regulatoryCertHex = hex)
+                    UuidAllowlist.PNP_ID -> current.copy(pnpId = GattParsers.parsePnpId(value) ?: hex)
                     else -> current
                 }
+                _snapshot.value = updated
+                Log.i("FireOSBle", "StdRead uuid=$uuid status=$status bytes=${value.size} hex=[$hex]")
+            } else {
+                Log.i("FireOSBle", "StdRead uuid=$uuid status=$status bytes=0 hex=[(err=$status)]")
             }
             queue?.onReadCompleted(uuid)
         }
