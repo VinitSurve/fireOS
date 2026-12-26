@@ -9,10 +9,9 @@ import re
 from pathlib import Path
 from typing import Any
 
-REDACTED_UUIDS = {
-    "00002a25-0000-1000-8000-00805f9b34fb",
-    "2a25",
-    "0x2a25",
+REDACTED_VALUE_MAP = {
+    "00002a25-0000-1000-8000-00805f9b34fb": "[REDACTED_SERIAL_NUMBER]",
+    "00002a23-0000-1000-8000-00805f9b34fb": "[REDACTED_SYSTEM_ID]",
 }
 
 SERVICE_LINE_RE = re.compile(
@@ -22,14 +21,18 @@ CHAR_LINE_RE = re.compile(
     r"^\s*--\s*(?P<name>.+?)\s*\((?P<uuid>[0-9a-fA-F-]{4,36}|0x[0-9a-fA-F]{4})\)"
     r"(?:\s*\[(?P<props>[^\]]+)\])?\s*$"
 )
+DESC_LINE_RE = re.compile(
+    r"^\s*---\s*(?P<name>.+?)\s*\((?P<uuid>[0-9a-fA-F-]{4,36}|0x[0-9a-fA-F]{4})\)\s*$"
+)
 VALUE_LINE_RE = re.compile(
-    r"Read Response received from\s+(?P<uuid>[0-9a-fA-F-]{4,36}|0x[0-9a-fA-F]{4}),\s*value:\s*(?P<value>.+)$",
+    r"(?:Read Response|Notification|Indication)\s+received\s+from\s+"
+    r"(?P<uuid>[0-9a-fA-F-]{4,36}|0x[0-9a-fA-F]{4}),\s*value:\s*(?P<value>.+)$",
     re.IGNORECASE,
 )
 
 
 def normalize_uuid(raw_uuid: str) -> str:
-    """Normalize a 16-bit or 128-bit UUID string to lowercase."""
+    """Normalize a 16-bit or 128-bit UUID string to lowercase canonical form."""
     cleaned = raw_uuid.strip().lower()
     if cleaned.startswith("0x"):
         cleaned = cleaned[2:]
@@ -38,10 +41,20 @@ def normalize_uuid(raw_uuid: str) -> str:
     return cleaned
 
 
+def redaction_label(raw_uuid: str) -> str | None:
+    """Return a redaction placeholder if the UUID holds sensitive device identity data."""
+    return REDACTED_VALUE_MAP.get(normalize_uuid(raw_uuid))
+
+
 def is_sensitive_uuid(raw_uuid: str) -> bool:
-    """Return True for characteristics whose read values must never be exposed."""
-    norm = normalize_uuid(raw_uuid)
-    return raw_uuid.strip().lower() in REDACTED_UUIDS or norm in REDACTED_UUIDS
+    """Return True for characteristics whose read values must not enter public logs."""
+    return redaction_label(raw_uuid) is not None
+
+
+def _parse_properties(props_raw: str) -> list[str]:
+    """Split comma- or pipe-delimited characteristic properties."""
+    tokens = re.split(r"[,|]+", props_raw)
+    return [token.strip().upper() for token in tokens if token.strip()]
 
 
 def parse_nrf_log_text(content: str) -> dict[str, Any]:
@@ -49,26 +62,39 @@ def parse_nrf_log_text(content: str) -> dict[str, Any]:
     services: list[dict[str, Any]] = []
     read_values: dict[str, str] = {}
     current_service: dict[str, Any] | None = None
+    current_char: dict[str, Any] | None = None
 
     for line in content.splitlines():
-        char_match = CHAR_LINE_RE.match(line)
-        if char_match and current_service is not None:
-            props_raw = char_match.group("props") or ""
-            props = [p.strip().upper() for p in props_raw.split(",") if p.strip()]
-            raw_uuid = char_match.group("uuid").strip()
-            current_service["characteristics"].append(
+        desc_match = DESC_LINE_RE.match(line)
+        if desc_match and current_char is not None:
+            raw_uuid = desc_match.group("uuid").strip()
+            current_char["descriptors"].append(
                 {
-                    "name": char_match.group("name").strip(),
+                    "name": desc_match.group("name").strip(),
                     "raw_uuid": raw_uuid,
                     "uuid": normalize_uuid(raw_uuid),
-                    "properties": props,
                 }
             )
+            continue
+
+        char_match = CHAR_LINE_RE.match(line)
+        if char_match and current_service is not None:
+            props = _parse_properties(char_match.group("props") or "")
+            raw_uuid = char_match.group("uuid").strip()
+            current_char = {
+                "name": char_match.group("name").strip(),
+                "raw_uuid": raw_uuid,
+                "uuid": normalize_uuid(raw_uuid),
+                "properties": props,
+                "descriptors": [],
+            }
+            current_service["characteristics"].append(current_char)
             continue
 
         svc_match = SERVICE_LINE_RE.match(line)
         if svc_match:
             raw_uuid = svc_match.group("uuid").strip()
+            current_char = None
             current_service = {
                 "name": svc_match.group("name").strip(),
                 "raw_uuid": raw_uuid,
@@ -82,12 +108,8 @@ def parse_nrf_log_text(content: str) -> dict[str, Any]:
         if val_match:
             raw_uuid = val_match.group("uuid").strip()
             norm_uuid = normalize_uuid(raw_uuid)
-            value = (
-                "[REDACTED_SERIAL_NUMBER]"
-                if is_sensitive_uuid(raw_uuid)
-                else val_match.group("value").strip()
-            )
-            read_values[norm_uuid] = value
+            placeholder = redaction_label(raw_uuid)
+            read_values[norm_uuid] = placeholder if placeholder else val_match.group("value").strip()
 
     return {
         "service_count": len(services),
