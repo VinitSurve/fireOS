@@ -6,6 +6,7 @@ import android.os.Build
 import android.os.Bundle
 import android.widget.Button
 import android.widget.LinearLayout
+import android.widget.ScrollView
 import android.widget.TextView
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
@@ -49,11 +50,11 @@ class MainActivity : AppCompatActivity() {
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(48, 64, 48, 48)
-            addView(statusView)
             addView(connectButton)
             addView(disconnectButton)
+            addView(statusView)
         }
-        setContentView(layout)
+        setContentView(ScrollView(this).apply { addView(layout) })
 
         lifecycleScope.launch {
             client.snapshot.collect { snap ->
@@ -67,11 +68,16 @@ class MainActivity : AppCompatActivity() {
                     snap.lastError?.let { appendLine("Error: $it") }
                     appendLine("Battery: ${snap.batteryPercent?.let { "$it%" } ?: "--"}")
                     appendLine("Manufacturer: ${fmt(snap.manufacturerName)}")
-                    appendLine("Model: ${fmt(snap.modelNumber)}")
-                    appendLine("Hardware: ${fmt(snap.hardwareRevision)}")
-                    appendLine("Firmware: ${fmt(snap.firmwareRevision)}")
+                    appendLine("Model: (0-byte empty on device; not retried)")
+                    appendLine("Hardware: (0-byte empty on device; not retried)")
+                    appendLine("Firmware: (0-byte empty on device; not retried)")
                     appendLine("Software: ${fmt(snap.softwareRevision)}")
                     appendLine("Sensor Location: ${fmt(snap.bodySensorLocation)}")
+                    if (snap.discoveredServices.isNotEmpty()) {
+                        appendLine()
+                        appendLine("GATT Inventory (${snap.discoveredServices.count { it.startsWith("SVC[") }} services):")
+                        snap.discoveredServices.forEach { appendLine(it) }
+                    }
                 }
             }
         }

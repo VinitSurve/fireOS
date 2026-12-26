@@ -32,6 +32,7 @@ data class WatchTelemetrySnapshot(
     val firmwareRevision: String? = null,
     val softwareRevision: String? = null,
     val bodySensorLocation: String? = null,
+    val discoveredServices: List<String> = emptyList(),
 )
 
 /**
@@ -134,11 +135,34 @@ class ReadOnlyGattClient(private val context: Context) {
                 dispatchRead = { characteristic -> client.readCharacteristic(characteristic) },
             )
             queue = opQueue
-            _snapshot.value = _snapshot.value.copy(connectionState = WatchConnectionState.READY)
 
+            val summaryLines = mutableListOf<String>()
+            client.services.forEachIndexed { idx, service ->
+                Log.i("FireOSBle", "SVC[$idx] uuid=${service.uuid} type=${service.type}")
+                summaryLines.add("SVC[$idx] ${service.uuid}")
+                service.characteristics.forEach { ch ->
+                    val props = GattParsers.formatProperties(ch.properties)
+                    val descs = ch.descriptors.joinToString(",") { it.uuid.toString() }
+                    Log.i("FireOSBle", "  CHR uuid=${ch.uuid} props=[$props] descs=[$descs]")
+                    summaryLines.add("  CHR ${ch.uuid} [$props]")
+                }
+            }
+
+            // Skip characteristics verified to return empty 0-byte payloads in Runs 1-2.
+            val knownEmpty = setOf(
+                UuidAllowlist.MODEL_NUMBER,
+                UuidAllowlist.HARDWARE_REVISION,
+                UuidAllowlist.FIRMWARE_REVISION,
+            )
             val allowed = client.services
                 .flatMap { service -> service.characteristics }
-                .filter { ch -> UuidAllowlist.isReadAllowed(ch.service?.uuid, ch.uuid) }
+                .filter { ch ->
+                    UuidAllowlist.isReadAllowed(ch.service?.uuid, ch.uuid) && ch.uuid !in knownEmpty
+                }
+            _snapshot.value = _snapshot.value.copy(
+                connectionState = WatchConnectionState.READY,
+                discoveredServices = summaryLines,
+            )
             Log.i("FireOSBle", "Services discovered=${client.services.size}, queuedReads=${allowed.size}")
             allowed.forEach { opQueue.enqueueRead(it) }
         }

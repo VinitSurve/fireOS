@@ -1,8 +1,9 @@
 package com.fireos.ble
 
+import android.bluetooth.BluetoothGattCharacteristic
 import java.nio.charset.StandardCharsets
 
-/** Pure parsers for standard Bluetooth SIG read-only characteristics. */
+/** Pure parsers and property formatters for standard Bluetooth SIG GATT data. */
 object GattParsers {
     fun parseBatteryLevel(payload: ByteArray): Int? {
         if (payload.isEmpty()) return null
@@ -25,5 +26,18 @@ object GattParsers {
             6 -> "Foot"
             else -> "Reserved"
         }
+    }
+
+    fun formatProperties(properties: Int): String {
+        val names = mutableListOf<String>()
+        if ((properties and BluetoothGattCharacteristic.PROPERTY_BROADCAST) != 0) names.add("BROADCAST")
+        if ((properties and BluetoothGattCharacteristic.PROPERTY_READ) != 0) names.add("READ")
+        if ((properties and BluetoothGattCharacteristic.PROPERTY_WRITE_NO_RESPONSE) != 0) names.add("WRITE_NO_RESPONSE")
+        if ((properties and BluetoothGattCharacteristic.PROPERTY_WRITE) != 0) names.add("WRITE")
+        if ((properties and BluetoothGattCharacteristic.PROPERTY_NOTIFY) != 0) names.add("NOTIFY")
+        if ((properties and BluetoothGattCharacteristic.PROPERTY_INDICATE) != 0) names.add("INDICATE")
+        if ((properties and BluetoothGattCharacteristic.PROPERTY_SIGNED_WRITE) != 0) names.add("SIGNED_WRITE")
+        if ((properties and BluetoothGattCharacteristic.PROPERTY_EXTENDED_PROPS) != 0) names.add("EXTENDED_PROPS")
+        return if (names.isEmpty()) "NONE" else names.joinToString(", ")
     }
 }
