@@ -4,9 +4,10 @@ import java.util.UUID
 
 /**
  * Strict read-only allowlist synchronized with shared/uuid-registry.json.
- * Allows only standard non-PII reads and explicitly vetted Phase 0.5 proprietary READs.
- * Blocks serial numbers (0x2A25), System ID (0x2A23), MAC-risk characteristics (0xFFD2, 0xFEC9),
- * control points (0x2A39), and all write/OTA/DFU characteristics.
+ * Allows only standard non-PII reads and explicitly vetted proprietary READs.
+ * Blocks serial numbers (0x2A25), System ID (0x2A23), MAC-risk characteristics
+ * (0xFFD2, 0xFEC9, and 0xFEE4 confirmed MAC-matching in Run 4), control points (0x2A39),
+ * and all write/OTA/DFU characteristics.
  */
 object UuidAllowlist {
     val BATTERY_SERVICE: UUID = UUID.fromString("0000180f-0000-1000-8000-00805f9b34fb")
@@ -40,7 +41,7 @@ object UuidAllowlist {
     val FF04_VENDOR_READ: UUID = UUID.fromString("0000ff04-0000-1000-8000-00805f9b34fb")
     val FEA1_VENDOR_READ: UUID = UUID.fromString("0000fea1-0000-1000-8000-00805f9b34fb")
     val FEE1_VENDOR_READ: UUID = UUID.fromString("0000fee1-0000-1000-8000-00805f9b34fb")
-    val FEE4_VENDOR_READ: UUID = UUID.fromString("0000fee4-0000-1000-8000-00805f9b34fb")
+    val FEE4_MAC_EXCLUDED: UUID = UUID.fromString("0000fee4-0000-1000-8000-00805f9b34fb")
 
     // Explicitly blocked characteristics (PII, MAC risk, write/OTA control)
     val SYSTEM_ID_EXCLUDED: UUID = UUID.fromString("00002a23-0000-1000-8000-00805f9b34fb")
@@ -77,7 +78,8 @@ object UuidAllowlist {
         ),
         REALTEK_01FF_SERVICE to setOf(FF04_VENDOR_READ),
         FEE7_SERVICE to setOf(FEA1_VENDOR_READ),
-        FEEA_SERVICE to setOf(FEE1_VENDOR_READ, FEE4_VENDOR_READ),
+        // FEE4 excluded after Run 4 confirmed 6-byte MAC-matching payload (pre-log redacted).
+        FEEA_SERVICE to setOf(FEE1_VENDOR_READ),
     )
 
     val VETTED_PROPRIETARY_CHARACTERISTICS: Set<UUID> =

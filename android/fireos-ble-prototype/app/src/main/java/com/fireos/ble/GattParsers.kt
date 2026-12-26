@@ -10,8 +10,150 @@ data class ProprietaryReadSummary(
     val redacted: Boolean,
 )
 
+data class RealtekDeviceInfoX0014(
+    val icType: Int,
+    val icFamily: String,
+    val specVersion: Int,
+    val featureFlags: Int,
+    val otaTempBufferSize: Int,
+    val updateBankIndicator: Int,
+    val mtu: Int,
+)
+
+data class RealtekImageVersionEntry(
+    val imageId: Int,
+    val imageName: String,
+    val versionRaw: Long,
+)
+
+data class RealtekImageVersionsX0014(
+    val bankIndicator: Int,
+    val entries: List<RealtekImageVersionEntry>,
+)
+
+data class RealtekImageSectionSizeEntry(
+    val imageId: Int,
+    val imageName: String,
+    val sizeBytes: Long,
+)
+
+data class RealtekImageSectionSizesX0014(
+    val entries: List<RealtekImageSectionSizeEntry>,
+)
+
 /** Pure bounds-checked parsers and formatters for standard and vetted proprietary GATT payloads. */
 object GattParsers {
+    private val REALTEK_IMAGE_NAMES: Map<Int, String> = mapOf(
+        0x2790 to "OTA Header",
+        0x2791 to "Secure Boot Loader",
+        0x2792 to "ROM Patch",
+        0x2793 to "App",
+        0x2794 to "DSP System",
+        0x2795 to "DSP App",
+        0x2796 to "App Config",
+        0x2797 to "DSP Config",
+        0x2798 to "Ext Image 0",
+        0x2799 to "Ext Image 1",
+        0x279A to "Ext Image 2",
+        0x279B to "Ext Image 3",
+        0x279C to "Sys Patch",
+        0x279D to "Stack Patch",
+        0x279F to "Framework",
+        0x27A1 to "Platform Ext",
+        0x27A3 to "Upper Stack",
+        0x27A4 to "Voice Prompt Data",
+    )
+
+    fun realtekIcName(icType: Int): String = when (icType) {
+        0x03 -> "Bee1"
+        0x04 -> "BBPro"
+        0x05 -> "Bee2"
+        0x06 -> "BBLite ANC"
+        0x07 -> "BBPro2"
+        0x08 -> "BBLite"
+        0x09 -> "SBee2"
+        0x0A -> "BBPro3"
+        0x0B -> "BB2"
+        0x0C -> "Bee3"
+        else -> "Unknown(0x%02X)".format(icType)
+    }
+
+    fun realtekImageName(imageId: Int): String =
+        REALTEK_IMAGE_NAMES[imageId] ?: "Image(0x%04X)".format(imageId)
+
+    /** Parse 0xFFF3 (`protocolType`, uint16 LE). */
+    fun parseRealtekProtocolType(payload: ByteArray): Int? = decodeUInt16LE(payload, 0)
+
+    /**
+     * Parse 0xFFF1 (Realtek X0014 DeviceInfo header, minimum 9 bytes for fields up to MTU).
+     * Field mapping verified against Da Fit's `com.realsil.sdk.dfu.p.b` (`icType`, `specVersion`,
+     * `featureFlags`, `otaTempBufferSize`, `updateBankIndicator`, `mtu`).
+     */
+    fun parseRealtekDeviceInfoX0014(payload: ByteArray): RealtekDeviceInfoX0014? {
+        if (payload.size < 9) return null
+        val icType = payload[0].toInt() and 0xFF
+        val specVersion = payload[1].toInt() and 0x0F
+        val featureFlags = payload[2].toInt() and 0xFF
+        val tempBufSize = decodeUInt16LE(payload, 4) ?: return null
+        val bankIndicator = payload[6].toInt() and 0xFF
+        val mtu = decodeUInt16LE(payload, 7) ?: return null
+        return RealtekDeviceInfoX0014(
+            icType = icType,
+            icFamily = realtekIcName(icType),
+            specVersion = specVersion,
+            featureFlags = featureFlags,
+            otaTempBufferSize = tempBufSize,
+            updateBankIndicator = bankIndicator,
+            mtu = mtu,
+        )
+    }
+
+    /** Parse 0xFFE0 (`[bankIndicator:u8, count:u8, (imageId:u16LE, versionRaw:u32LE)...]`). */
+    fun parseRealtekImageVersions(payload: ByteArray): RealtekImageVersionsX0014? {
+        if (payload.size < 2) return null
+        val bankIndicator = payload[0].toInt() and 0xFF
+        val count = payload[1].toInt() and 0xFF
+        val expectedLength = 2 + count * 6
+        if (payload.size < expectedLength) return null
+        val entries = buildList(count) {
+            for (idx in 0 until count) {
+                val offset = 2 + idx * 6
+                val imageId = decodeUInt16LE(payload, offset) ?: return null
+                val versionRaw = decodeUInt32LE(payload, offset + 2) ?: return null
+                add(
+                    RealtekImageVersionEntry(
+                        imageId = imageId,
+                        imageName = realtekImageName(imageId),
+                        versionRaw = versionRaw,
+                    ),
+                )
+            }
+        }
+        return RealtekImageVersionsX0014(bankIndicator = bankIndicator, entries = entries)
+    }
+
+    /** Parse 0xFFF4 (`[count:u8, (imageId:u16LE, sizeBytes:u32LE)...]`). */
+    fun parseRealtekImageSectionSizes(payload: ByteArray): RealtekImageSectionSizesX0014? {
+        if (payload.isEmpty()) return null
+        val count = payload[0].toInt() and 0xFF
+        val expectedLength = 1 + count * 6
+        if (payload.size < expectedLength) return null
+        val entries = buildList(count) {
+            for (idx in 0 until count) {
+                val offset = 1 + idx * 6
+                val imageId = decodeUInt16LE(payload, offset) ?: return null
+                val sizeBytes = decodeUInt32LE(payload, offset + 2) ?: return null
+                add(
+                    RealtekImageSectionSizeEntry(
+                        imageId = imageId,
+                        imageName = realtekImageName(imageId),
+                        sizeBytes = sizeBytes,
+                    ),
+                )
+            }
+        }
+        return RealtekImageSectionSizesX0014(entries = entries)
+    }
     fun parseBatteryLevel(payload: ByteArray): Int? {
         if (payload.isEmpty()) return null
         val level = payload[0].toInt() and 0xFF

@@ -155,16 +155,19 @@ class ReadOnlyGattClient(private val context: Context) {
                 }
             }
 
-            // Skip characteristics verified to return empty 0-byte payloads in Runs 1-2.
-            val knownEmpty = setOf(
+            // Skip standard characteristics verified empty in Runs 1-2, plus legacy OTA chars
+            // (FFD3/FFD4) that return ATT 0x0A (status=10) on Realtek protocolType=0x0014.
+            val skippedProbeReads = setOf(
                 UuidAllowlist.MODEL_NUMBER,
                 UuidAllowlist.HARDWARE_REVISION,
                 UuidAllowlist.FIRMWARE_REVISION,
+                UuidAllowlist.FFD3_PATCH_VERSION,
+                UuidAllowlist.FFD4_APP_VERSION,
             )
             val allowed = client.services
                 .flatMap { service -> service.characteristics }
                 .filter { ch ->
-                    UuidAllowlist.isReadAllowed(ch.service?.uuid, ch.uuid) && ch.uuid !in knownEmpty
+                    UuidAllowlist.isReadAllowed(ch.service?.uuid, ch.uuid) && ch.uuid !in skippedProbeReads
                 }
             _snapshot.value = _snapshot.value.copy(
                 connectionState = WatchConnectionState.READY,
@@ -206,12 +209,18 @@ class ReadOnlyGattClient(private val context: Context) {
                     ProprietaryReadSummary(bytes = 0, hex = "(err=$status)", ascii = null, redacted = false)
                 }
                 val shortId = uuid.toString().substring(4, 8).uppercase()
+                val decodedNote = if (status == BluetoothGatt.GATT_SUCCESS && !summary.redacted) {
+                    decodeProprietarySummary(uuid, value)
+                } else {
+                    null
+                }
                 val asciiPart = summary.ascii?.let { " ascii=\"$it\"" } ?: ""
+                val decodedPart = decodedNote?.let { " decoded=\"$it\"" } ?: ""
                 Log.i(
                     "FireOSBle",
-                    "PropRead uuid=$uuid status=$status bytes=${summary.bytes} hex=[${summary.hex}]$asciiPart",
+                    "PropRead uuid=$uuid status=$status bytes=${summary.bytes} hex=[${summary.hex}]$asciiPart$decodedPart",
                 )
-                val line = "0x$shortId (status=$status, ${summary.bytes}B): ${summary.hex}$asciiPart"
+                val line = "0x$shortId (status=$status, ${summary.bytes}B): ${summary.hex}$asciiPart$decodedPart"
                 val current = _snapshot.value
                 _snapshot.value = current.copy(proprietaryReads = current.proprietaryReads + line)
             } else if (status == BluetoothGatt.GATT_SUCCESS) {
@@ -228,6 +237,23 @@ class ReadOnlyGattClient(private val context: Context) {
                 }
             }
             queue?.onReadCompleted(uuid)
+        }
+
+        private fun decodeProprietarySummary(uuid: UUID, payload: ByteArray): String? = when (uuid) {
+            UuidAllowlist.FFF3_DFU_INFO -> GattParsers.parseRealtekProtocolType(payload)
+                ?.let { "Realtek protocolType=0x%04X".format(it) }
+            UuidAllowlist.FFF1_DEVICE_INFO -> GattParsers.parseRealtekDeviceInfoX0014(payload)
+                ?.let {
+                    "ic=${it.icFamily}(0x%02X) spec=${it.specVersion} flags=0x%02X buf=${it.otaTempBufferSize} mtu=${it.mtu}".format(
+                        it.icType,
+                        it.featureFlags,
+                    )
+                }
+            UuidAllowlist.FFE0_DFU_INFO -> GattParsers.parseRealtekImageVersions(payload)
+                ?.let { "bank=0x%02X images=${it.entries.size}".format(it.bankIndicator) }
+            UuidAllowlist.FFF4_DFU_INFO -> GattParsers.parseRealtekImageSectionSizes(payload)
+                ?.let { "sections=${it.entries.size}" }
+            else -> null
         }
     }
 }
