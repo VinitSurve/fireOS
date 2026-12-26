@@ -60,6 +60,13 @@ device
 - USB transport `124c3bf00603` (`transport_id:1`) is authorized and in state `device`.
 - All Stage A and Stage B commands use `adb -s 124c3bf00603` exclusively.
 
+- State must show `device` (not `unauthorized` or `offline`).
+- **MIUI 14 / Android 13 ADB Restriction (Observed `2026-12-26`)**:
+  - Standard USB debugging (`user/release-keys`, without MIUI *USB debugging (Security settings)*) permits read-only `dumpsys`, `logcat`, `pm list`, `am start`, and `uiautomator dump`.
+  - `adb shell input tap` fails with `SecurityException: Injecting input events requires ... INJECT_EVENTS`.
+  - `adb shell pm grant` fails with `SecurityException: grantRuntimePermission: Neither user 2000 nor current process has android.permission.GRANT_RUNTIME_PERMISSIONS`.
+  - Therefore, first-run tutorial dismissal, runtime permission prompts, and UI actions inside nRF Connect are performed directly on the phone screen by the operator.
+
 ## 5. Next Stage
 
 After `adb devices -l` reports `device`, proceed to **Stage A** read-only system, Bluetooth, and Da Fit package inspection in [device-discovery.md](./device-discovery.md).
