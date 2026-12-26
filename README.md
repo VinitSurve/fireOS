@@ -28,6 +28,7 @@ fireOS/
 │   ├── architecture/
 │   │   ├── android-readonly-prototype-plan.md
 │   │   ├── ble-client-architecture.md
+│   │   ├── notification-utility-protocol-and-roadmap.md
 │   │   └── phase-1-implementation-plan.md
 │   └── reverse-engineering/
 │       ├── adb-setup.md
@@ -48,5 +49,6 @@ fireOS/
 
 ## Current Status
 
-- **Active Phase**: Phase 0 — Android ADB and Bluetooth Discovery (`phase-0/adb-ble-discovery`, awaiting final Stage C read values & remaining 6-service expansion export before Phase 0 sign-off)
-- **Branch Strategy**: `main` holds stable project documentation; active Phase 0 discovery and Phase 1 preparation live on `phase-0/adb-ble-discovery` prior to explicit merge approval.
+- **Completed**: Phase 0 & 0.5 ADB/BLE discovery + Realtek X0014 analysis; Phase 1 read-only standard SIG prototype (`10` services, `42` chars, standard GAP/GATT/DIS/Battery/HR descriptor checks verified live).
+- **Paused**: Phase 2 heart-rate (`0x2A37`) streaming (existing parser & tests preserved; zero CCCD/characteristic writes performed).
+- **Active Focus**: MoYoung `0xFEEA` notification forwarding, WhatsApp/SMS/call/music/utility protocol research & revised roadmap ([notification-utility-protocol-and-roadmap.md](docs/architecture/notification-utility-protocol-and-roadmap.md)) on `phase-0/adb-ble-discovery` (`main` untouched).

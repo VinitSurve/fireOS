@@ -39,6 +39,8 @@
 4. **Safety Boundaries Confirmed by Stage D**:
    - `0000d0ff-3c17-d293-8e48-14fe2e4da212` is associated with Realtek OTA/DFU control; **never write** to its characteristics (`ffd1`, etc.).
    - `0x2A39` (Heart Rate Control Point) and proprietary `0xFEEA` / `000001ff` write characteristics remain **off-limits** during read-only Phase 0 and initial client prototyping.
+5. **Notification, Utility & Companion Control Roadmap (`0xFEEA`)**:
+   - Subsequent `dafit-base.apk` (`classes6.dex`–`classes9.dex`) analysis of `com.crrepa.ble.conn.CRPBleConnection`, `NotificationCollectorService`, and `LM4/q` (`0xFE 0xEA` packet framing) is documented in [notification-utility-protocol-and-roadmap.md](../architecture/notification-utility-protocol-and-roadmap.md), alongside Android-side notification/call/music/utility architecture and read-only `OpenGym` integration planning (Phase 2 HR streaming paused).
 
 ---
 
