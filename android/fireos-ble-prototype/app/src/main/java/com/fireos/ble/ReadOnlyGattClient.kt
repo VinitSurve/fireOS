@@ -8,6 +8,7 @@ import android.bluetooth.BluetoothGattCharacteristic
 import android.bluetooth.BluetoothProfile
 import android.content.Context
 import android.os.Build
+import android.util.Log
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -135,10 +136,11 @@ class ReadOnlyGattClient(private val context: Context) {
             queue = opQueue
             _snapshot.value = _snapshot.value.copy(connectionState = WatchConnectionState.READY)
 
-            client.services
+            val allowed = client.services
                 .flatMap { service -> service.characteristics }
                 .filter { ch -> UuidAllowlist.isReadAllowed(ch.service?.uuid, ch.uuid) }
-                .forEach { opQueue.enqueueRead(it) }
+            Log.i("FireOSBle", "Services discovered=${client.services.size}, queuedReads=${allowed.size}")
+            allowed.forEach { opQueue.enqueueRead(it) }
         }
 
         @Deprecated("Required for API < 33")
@@ -164,6 +166,7 @@ class ReadOnlyGattClient(private val context: Context) {
         }
 
         private fun handleRead(uuid: UUID, status: Int, value: ByteArray) {
+            Log.i("FireOSBle", "Read uuid=$uuid status=$status bytes=${value.size}")
             if (status == BluetoothGatt.GATT_SUCCESS) {
                 val current = _snapshot.value
                 _snapshot.value = when (uuid) {

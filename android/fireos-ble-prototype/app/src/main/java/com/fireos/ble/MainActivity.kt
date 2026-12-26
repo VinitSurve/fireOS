@@ -57,16 +57,21 @@ class MainActivity : AppCompatActivity() {
 
         lifecycleScope.launch {
             client.snapshot.collect { snap ->
+                fun fmt(value: String?): String = when {
+                    value == null -> "--"
+                    value.isEmpty() -> "(empty)"
+                    else -> value
+                }
                 statusView.text = buildString {
                     appendLine("State: ${snap.connectionState}")
                     snap.lastError?.let { appendLine("Error: $it") }
                     appendLine("Battery: ${snap.batteryPercent?.let { "$it%" } ?: "--"}")
-                    appendLine("Manufacturer: ${snap.manufacturerName ?: "--"}")
-                    appendLine("Model: ${snap.modelNumber ?: "--"}")
-                    appendLine("Hardware: ${snap.hardwareRevision ?: "--"}")
-                    appendLine("Firmware: ${snap.firmwareRevision ?: "--"}")
-                    appendLine("Software: ${snap.softwareRevision ?: "--"}")
-                    appendLine("Sensor Location: ${snap.bodySensorLocation ?: "--"}")
+                    appendLine("Manufacturer: ${fmt(snap.manufacturerName)}")
+                    appendLine("Model: ${fmt(snap.modelNumber)}")
+                    appendLine("Hardware: ${fmt(snap.hardwareRevision)}")
+                    appendLine("Firmware: ${fmt(snap.firmwareRevision)}")
+                    appendLine("Software: ${fmt(snap.softwareRevision)}")
+                    appendLine("Sensor Location: ${fmt(snap.bodySensorLocation)}")
                 }
             }
         }
