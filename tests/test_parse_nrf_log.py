@@ -10,6 +10,10 @@ REPO_ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO_ROOT / "scripts"))
 
 from parse_nrf_log import (  # noqa: E402
+    decode_realtek_device_info_x0014,
+    decode_realtek_image_section_sizes,
+    decode_realtek_image_versions,
+    decode_realtek_protocol_type,
     is_sensitive_uuid,
     normalize_uuid,
     parse_fireosble_logcat,
@@ -64,6 +68,7 @@ class ParseNrfLogTests(unittest.TestCase):
         self.assertTrue(is_sensitive_uuid("0x2A23"))
         self.assertTrue(is_sensitive_uuid("0xFFD2"))
         self.assertTrue(is_sensitive_uuid("0xFEC9"))
+        self.assertTrue(is_sensitive_uuid("0xFEE4"))
         self.assertFalse(is_sensitive_uuid("0x2A19"))
 
     def test_parse_services_descriptors_and_redacts_identifiers(self) -> None:
@@ -121,6 +126,40 @@ class ParseNrfLogTests(unittest.TestCase):
         svc_10 = data["services"][9]
         self.assertEqual(svc_10["uuid"], "000002fd-3c17-d293-8e48-14fe2e4da212")
         self.assertEqual(len(svc_10["characteristics"]), 2)
+
+    def test_parse_prop_read_and_realtek_x0014_decoders(self) -> None:
+        log = """
+12-26 20:46:20.172 I/FireOSBle(23102): PropRead uuid=0000fff1-0000-1000-8000-00805f9b34fb status=0 bytes=13 hex=[0B 01 1D 00 59 01 00 F7 00 00 00 00 00]
+12-26 20:46:21.157 I/FireOSBle(23102): PropRead uuid=0000fff3-0000-1000-8000-00805f9b34fb status=0 bytes=2 hex=[14 00]
+12-26 20:46:22.537 I/FireOSBle(23102): PropRead uuid=0000fee4-0000-1000-8000-00805f9b34fb status=0 bytes=6 hex=[11 22 33 44 55 66]
+"""
+        parsed = parse_fireosble_logcat(log)
+        prop_reads = parsed["proprietary_reads"]
+        self.assertEqual(len(prop_reads), 3)
+        self.assertEqual(prop_reads[0]["decoded"]["ic_family"], "BB2")
+        self.assertEqual(prop_reads[0]["decoded"]["mtu"], 247)
+        self.assertEqual(prop_reads[1]["decoded"]["protocol_type_hex"], "0x0014")
+        # Sensitive 0xFEE4 payload must always be redacted regardless of raw input.
+        self.assertTrue(prop_reads[2]["sensitive"])
+        self.assertEqual(prop_reads[2]["hex"], "[REDACTED_MATCHING_MAC]")
+        self.assertIsNone(prop_reads[2]["decoded"])
+
+        # Bounds checks on truncated buffers
+        self.assertIsNone(decode_realtek_protocol_type(b"\x14"))
+        self.assertIsNone(decode_realtek_device_info_x0014(b"\x0b\x01\x1d"))
+        self.assertIsNone(decode_realtek_image_versions(b"\x00\x02\x90\x27"))
+        self.assertIsNone(decode_realtek_image_section_sizes(b"\x02\x91\x27"))
+
+        ffe0 = decode_realtek_image_versions(
+            bytes.fromhex("00 02 90 27 01 00 00 00 93 27 40 10 80 66")
+        )
+        self.assertIsNotNone(ffe0)
+        self.assertEqual(ffe0["entries"][1]["name"], "App")
+        fff4 = decode_realtek_image_section_sizes(
+            bytes.fromhex("02 91 27 00 20 00 00 93 27 00 00 10 00")
+        )
+        self.assertIsNotNone(fff4)
+        self.assertEqual(fff4["entries"][1]["size_bytes"], 1048576)
 
 
 if __name__ == "__main__":
