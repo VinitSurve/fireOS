@@ -263,4 +263,54 @@ class NotificationPipelineTest {
         assertTrue(modelStr.contains("titleLen=${secretTitle.length}"))
         assertTrue(modelStr.contains("bodyLen=${secretBody.length}"))
     }
+
+    @Test
+    fun telemetryLogsAndFilterPresetsNeverExposeContentOrOtps() {
+        val telemetry = mutableListOf<String>()
+        val coordinator = NotificationCollectionCoordinator(
+            initiallyEnabled = true,
+            telemetryListener = { telemetry.add(it) },
+        )
+
+        val secretOtp = "731904"
+        val secretBody = "OTP $secretOtp for login"
+        val secretTitle = "SecretSenderName"
+        val rawKey = "0|com.whatsapp|555|private-jid|100"
+
+        coordinator.updateFilterConfig(NotificationFilterPreset.WHATSAPP_SMS_ALLOWLIST.toConfig())
+        coordinator.onNotificationPosted(
+            RawNotificationInput(rawKey, "com.whatsapp", 1_000L, secretTitle, secretBody)
+        )
+        coordinator.onNotificationPosted(
+            RawNotificationInput("k-other", "com.example.noise", 1_001L, "Promo", "Sale")
+        )
+        coordinator.updateFilterConfig(NotificationFilterPreset.BLOCK_WHATSAPP.toConfig())
+        coordinator.onNotificationPosted(
+            RawNotificationInput(rawKey, "com.whatsapp", 1_002L, secretTitle, secretBody)
+        )
+        coordinator.setCollectionEnabled(false)
+
+        assertTrue(telemetry.size >= 5)
+        telemetry.forEach { line ->
+            assertFalse(line.contains(secretOtp))
+            assertFalse(line.contains(secretBody))
+            assertFalse(line.contains(secretTitle))
+            assertFalse(line.contains("private-jid"))
+        }
+        assertTrue(telemetry.any { it.contains("DISPATCHED event=POSTED pkg=com.whatsapp") })
+        assertTrue(
+            telemetry.any {
+                it.contains(
+                    "FILTERED event=POSTED pkg=com.example.noise msgType=${CrrepaMessageType.OTHER} reason=package_not_allowlisted"
+                )
+            }
+        )
+        assertTrue(
+            telemetry.any {
+                it.contains(
+                    "FILTERED event=UPDATED pkg=com.whatsapp msgType=${CrrepaMessageType.WHATSAPP} reason=blocked_package"
+                )
+            }
+        )
+    }
 }

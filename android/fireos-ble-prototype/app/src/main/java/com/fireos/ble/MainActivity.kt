@@ -12,15 +12,21 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
+import com.fireos.notification.FireOsNotificationCollector
+import com.fireos.notification.NotificationAccessHelper
+import com.fireos.notification.NotificationAccessState
 import kotlinx.coroutines.launch
 
 /**
- * Minimal read-only host Activity for the Phase 1 FireOS BLE prototype.
- * Connects only on explicit user action and never writes to the watch.
+ * Minimal read-only host Activity for the Phase 1 FireOS BLE prototype and Milestone 3A
+ * offline notification collector diagnostics. Connects only on explicit user action and never writes to the watch.
  */
 class MainActivity : AppCompatActivity() {
     private lateinit var repository: BondedWatchRepository
     private lateinit var client: ReadOnlyGattClient
+    private lateinit var notificationStatusView: TextView
+    private lateinit var toggleCollectionButton: Button
+    private lateinit var filterPresetButton: Button
     private lateinit var statusView: TextView
 
     private val requestConnectPermission =
@@ -37,6 +43,27 @@ class MainActivity : AppCompatActivity() {
         repository = BondedWatchRepository(this)
         client = ReadOnlyGattClient(this)
 
+        notificationStatusView = TextView(this).apply { text = "Notification Collector (3A Offline): initializing..." }
+        val openSettingsButton = Button(this).apply {
+            text = "Open Notification Access Settings"
+            setOnClickListener {
+                startActivity(NotificationAccessHelper.createNotificationListenerSettingsIntent())
+            }
+        }
+        toggleCollectionButton = Button(this).apply {
+            text = "Enable Notification Collection"
+            setOnClickListener {
+                val next = !FireOsNotificationCollector.isCollectionEnabled()
+                FireOsNotificationCollector.setCollectionEnabled(next)
+            }
+        }
+        filterPresetButton = Button(this).apply {
+            text = "Cycle Filter Mode"
+            setOnClickListener {
+                FireOsNotificationCollector.cycleFilterPreset()
+            }
+        }
+
         statusView = TextView(this).apply { text = "Status: DISCONNECTED" }
         val connectButton = Button(this).apply {
             text = "Connect (Read-Only)"
@@ -50,11 +77,44 @@ class MainActivity : AppCompatActivity() {
         val layout = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(48, 64, 48, 48)
+            addView(openSettingsButton)
+            addView(toggleCollectionButton)
+            addView(filterPresetButton)
+            addView(notificationStatusView)
             addView(connectButton)
             addView(disconnectButton)
             addView(statusView)
         }
         setContentView(ScrollView(this).apply { addView(layout) })
+
+        lifecycleScope.launch {
+            FireOsNotificationCollector.uiState.collect { ui ->
+                toggleCollectionButton.text = if (ui.collectionEnabled) {
+                    "Disable Notification Collection"
+                } else {
+                    "Enable Notification Collection"
+                }
+                filterPresetButton.text = "Filter: ${ui.filterPreset.label}"
+                notificationStatusView.text = buildString {
+                    appendLine("=== Notification Collector (3A Offline) ===")
+                    appendLine("Notification Access: ${ui.accessState}")
+                    appendLine("Listener Service Bound: ${ui.listenerBound}")
+                    appendLine("Collection Enabled: ${ui.collectionEnabled}")
+                    appendLine("Filter Mode: ${ui.filterPreset.label}")
+                    appendLine(
+                        "Stats: posted=${ui.stats.postedCount}, updated=${ui.stats.updatedCount}, " +
+                            "removed=${ui.stats.removedCount}, filtered=${ui.stats.filteredCount}, " +
+                            "dropped=${ui.stats.droppedCount}, active=${ui.stats.activeTrackedCount}, " +
+                            "noOpDispatches=${FireOsNotificationCollector.noOpTransport.totalHandledCount()}"
+                    )
+                    if (ui.recentTelemetry.isNotEmpty()) {
+                        appendLine("Recent Redacted Events (metadata only):")
+                        ui.recentTelemetry.forEach { appendLine("  $it") }
+                    }
+                    appendLine()
+                }
+            }
+        }
 
         lifecycleScope.launch {
             client.snapshot.collect { snap ->
@@ -121,6 +181,12 @@ class MainActivity : AppCompatActivity() {
             return
         }
         client.connect(watch)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        val accessState: NotificationAccessState = NotificationAccessHelper.checkAccess(this)
+        FireOsNotificationCollector.refreshAccessState(accessState)
     }
 
     override fun onDestroy() {

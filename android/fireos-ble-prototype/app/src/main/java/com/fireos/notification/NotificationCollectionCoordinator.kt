@@ -33,6 +33,7 @@ class NotificationCollectionCoordinator(
     private val filter: NotificationFilter = NotificationFilter(),
     private val transport: FireOsNotificationTransport = NoOpNotificationTransport(),
     initiallyEnabled: Boolean = false,
+    private val telemetryListener: ((String) -> Unit)? = null,
 ) {
     private val lock = Any()
     private var enabled: Boolean = initiallyEnabled
@@ -52,12 +53,19 @@ class NotificationCollectionCoordinator(
             if (!newEnabled) {
                 activeKeyHashes.clear()
             }
+            emitTelemetry("COLLECTION_TOGGLED enabled=$newEnabled activeTracked=${activeKeyHashes.size}")
         }
     }
 
     fun updateFilterConfig(config: NotificationFilterConfig) {
         synchronized(lock) {
             filter.updateConfig(config)
+            val current = filter.currentConfig()
+            emitTelemetry(
+                "FILTER_CONFIG_UPDATED allowAll=${current.allowAllUserPackages} " +
+                    "allowlistSize=${current.allowedPackages.size} " +
+                    "blocklistSize=${current.blockedPackages.size} ignoreOngoing=${current.ignoreOngoing}"
+            )
         }
     }
 
@@ -68,6 +76,7 @@ class NotificationCollectionCoordinator(
     fun onNotificationPosted(input: RawNotificationInput): CollectionOutcome {
         return synchronized(lock) {
             if (!enabled) {
+                emitTelemetry("SKIPPED event=POSTED pkg=${safePkg(input.packageName)} reason=collection_disabled")
                 return@synchronized CollectionOutcome.Skipped("collection_disabled")
             }
 
@@ -75,6 +84,7 @@ class NotificationCollectionCoordinator(
             when (val norm = normalizer.normalize(input, provisionalEventType)) {
                 is NormalizationResult.Dropped -> {
                     droppedCount++
+                    emitTelemetry("DROPPED event=$provisionalEventType pkg=${safePkg(input.packageName)} reason=${norm.reason}")
                     CollectionOutcome.Dropped(norm.reason)
                 }
                 is NormalizationResult.Success -> {
@@ -82,6 +92,11 @@ class NotificationCollectionCoordinator(
                     when (val decision = filter.evaluate(notification)) {
                         is NotificationFilterDecision.Reject -> {
                             filteredCount++
+                            emitTelemetry(
+                                "FILTERED event=${notification.eventType} pkg=${notification.packageName} " +
+                                    "msgType=${notification.messageType} reason=${decision.reason} " +
+                                    "keyHash=${notification.notificationKeyHash}"
+                            )
                             CollectionOutcome.Filtered(decision.reason)
                         }
                         NotificationFilterDecision.Allow -> {
@@ -98,6 +113,12 @@ class NotificationCollectionCoordinator(
                                 postedCount++
                             }
                             val dispatchResult = transport.dispatch(finalNotification)
+                            emitTelemetry(
+                                "DISPATCHED event=${finalNotification.eventType} pkg=${finalNotification.packageName} " +
+                                    "msgType=${finalNotification.messageType} titleLen=${finalNotification.title.length} " +
+                                    "bodyLen=${finalNotification.body.length} ongoing=${finalNotification.isOngoing} " +
+                                    "keyHash=${finalNotification.notificationKeyHash} status=${dispatchResult.status}"
+                            )
                             CollectionOutcome.Dispatched(finalEventType, dispatchResult)
                         }
                     }
@@ -114,12 +135,14 @@ class NotificationCollectionCoordinator(
             }
 
             if (!enabled) {
+                emitTelemetry("SKIPPED event=REMOVED pkg=${safePkg(input.packageName)} reason=collection_disabled")
                 return@synchronized CollectionOutcome.Skipped("collection_disabled")
             }
 
             when (val norm = normalizer.normalize(input, NotificationEventType.REMOVED)) {
                 is NormalizationResult.Dropped -> {
                     droppedCount++
+                    emitTelemetry("DROPPED event=REMOVED pkg=${safePkg(input.packageName)} reason=${norm.reason}")
                     CollectionOutcome.Dropped(norm.reason)
                 }
                 is NormalizationResult.Success -> {
@@ -128,11 +151,22 @@ class NotificationCollectionCoordinator(
                     when (val decision = filter.evaluate(notification)) {
                         is NotificationFilterDecision.Reject -> {
                             filteredCount++
+                            emitTelemetry(
+                                "FILTERED event=REMOVED pkg=${notification.packageName} " +
+                                    "msgType=${notification.messageType} reason=${decision.reason} " +
+                                    "keyHash=${notification.notificationKeyHash}"
+                            )
                             CollectionOutcome.Filtered(decision.reason)
                         }
                         NotificationFilterDecision.Allow -> {
                             removedCount++
                             val dispatchResult = transport.dispatch(notification)
+                            emitTelemetry(
+                                "DISPATCHED event=REMOVED pkg=${notification.packageName} " +
+                                    "msgType=${notification.messageType} titleLen=${notification.title.length} " +
+                                    "bodyLen=${notification.body.length} keyHash=${notification.notificationKeyHash} " +
+                                    "status=${dispatchResult.status}"
+                            )
                             CollectionOutcome.Dispatched(NotificationEventType.REMOVED, dispatchResult)
                         }
                     }
@@ -144,8 +178,15 @@ class NotificationCollectionCoordinator(
     fun clearTransientState() {
         synchronized(lock) {
             activeKeyHashes.clear()
+            emitTelemetry("TRANSIENT_STATE_CLEARED activeTracked=0")
         }
     }
+
+    private fun emitTelemetry(line: String) {
+        telemetryListener?.invoke(line)
+    }
+
+    private fun safePkg(pkg: String?): String = pkg?.trim()?.takeIf { it.isNotEmpty() } ?: "<blank>"
 
     fun statsSnapshot(): CollectionStats = synchronized(lock) {
         CollectionStats(
