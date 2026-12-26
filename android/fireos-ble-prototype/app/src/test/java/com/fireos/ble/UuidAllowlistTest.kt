@@ -6,17 +6,21 @@ import org.junit.Test
 
 class UuidAllowlistTest {
     @Test
-    fun allowsSafeReadOnlyCharacteristics() {
-        assertTrue(UuidAllowlist.isReadAllowed(UuidAllowlist.BATTERY_LEVEL))
-        assertTrue(UuidAllowlist.isReadAllowed(UuidAllowlist.MANUFACTURER_NAME))
-        assertTrue(UuidAllowlist.isReadAllowed(UuidAllowlist.MODEL_NUMBER))
-        assertTrue(UuidAllowlist.isReadAllowed(UuidAllowlist.BODY_SENSOR_LOCATION))
+    fun allowsSafeServiceAndCharacteristicPairs() {
+        assertTrue(UuidAllowlist.isReadAllowed(UuidAllowlist.BATTERY_SERVICE, UuidAllowlist.BATTERY_LEVEL))
+        assertTrue(UuidAllowlist.isReadAllowed(UuidAllowlist.DEVICE_INFO_SERVICE, UuidAllowlist.MANUFACTURER_NAME))
+        assertTrue(UuidAllowlist.isReadAllowed(UuidAllowlist.DEVICE_INFO_SERVICE, UuidAllowlist.MODEL_NUMBER))
+        assertTrue(UuidAllowlist.isReadAllowed(UuidAllowlist.HEART_RATE_SERVICE, UuidAllowlist.BODY_SENSOR_LOCATION))
     }
 
     @Test
-    fun blocksSerialNumberControlPointsAndOta() {
-        assertFalse(UuidAllowlist.isReadAllowed(UuidAllowlist.SERIAL_NUMBER_EXCLUDED))
-        assertFalse(UuidAllowlist.isReadAllowed(UuidAllowlist.HEART_RATE_CONTROL_POINT_BLOCKED))
-        assertFalse(UuidAllowlist.isReadAllowed(UuidAllowlist.REALTEK_OTA_SERVICE_BLOCKED))
+    fun blocksSerialSystemIdControlPointsAndProprietaryServices() {
+        assertFalse(UuidAllowlist.isReadAllowed(UuidAllowlist.DEVICE_INFO_SERVICE, UuidAllowlist.SERIAL_NUMBER_EXCLUDED))
+        assertFalse(UuidAllowlist.isReadAllowed(UuidAllowlist.DEVICE_INFO_SERVICE, UuidAllowlist.SYSTEM_ID_EXCLUDED))
+        assertFalse(UuidAllowlist.isReadAllowed(UuidAllowlist.HEART_RATE_SERVICE, UuidAllowlist.HEART_RATE_CONTROL_POINT_BLOCKED))
+        assertFalse(UuidAllowlist.isReadAllowed(UuidAllowlist.REALTEK_OTA_SERVICE_BLOCKED, UuidAllowlist.BATTERY_LEVEL))
+        assertFalse(UuidAllowlist.isReadAllowed(UuidAllowlist.REALTEK_VENDOR_SERVICE_BLOCKED, UuidAllowlist.BATTERY_LEVEL))
+        assertFalse(UuidAllowlist.isReadAllowed(UuidAllowlist.MOYOUNG_SERVICE_BLOCKED, UuidAllowlist.BATTERY_LEVEL))
+        assertFalse(UuidAllowlist.isReadAllowed(null, UuidAllowlist.BATTERY_LEVEL))
     }
 }
